@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Background rounded blue badge -->
+    <path
+        android:fillColor="#2563EB"
+        android:pathData="M24,10h60a14,14 0,0 1,14 14v60a14,14 0,0 1,-14 14h-60a14,14 0,0 1,-14 -14v-60a14,14 0,0 1,14 -14z" />
+    <!-- Folder body -->
+    <path
+        android:fillColor="#DBEAFE"
+        android:pathData="M26,34a6,6 0,0 1,6 -6h14l6,6h24a6,6 0,0 1,6 6v30a6,6 0,0 1,-6 6H32a6,6 0,0 1,-6 -6z" />
+    <!-- Inner folder accent -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,44h38a3,3 0,0 1,3 3v20a3,3 0,0 1,-3 3H34a3,3 0,0 1,-3 -3V47a3,3 0,0 1,3 -3z" />
+    <!-- File amber tab -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M36,48h16a2,2 0,0 1,2 2v2H36z" />
+    <!-- Search / smart lens badge bottom-right -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M73,57a14,14 0,1 0,0 28a14,14 0,1 0,0 -28z" />
+    <path
+        android:fillColor="#1E40AF"
+        android:pathData="M73,61a10,10 0,1 0,0 20a10,10 0,1 0,0 -20z" />
+    <path
+        android:fillColor="#93C5FD"
+        android:pathData="M73,65a6,6 0,1 0,0 12a6,6 0,1 0,0 -12z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:pathData="M82,80 L88,86" />
+</vector>
