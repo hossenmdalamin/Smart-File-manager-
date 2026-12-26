@@ -73,6 +73,7 @@ fun HomeDashboard(
     onOpenTrash: () -> Unit,
     onOpenLargeFiles: () -> Unit,
     onOpenRecentFiles: () -> Unit,
+    onOpenClean: () -> Unit = {},
     onOpenFileSystemRoot: () -> Unit,
     onOpenAllFolders: () -> Unit,
     onOpenPinnedFolder: (FolderEntry) -> Unit,
@@ -361,6 +362,7 @@ fun HomeDashboard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SmartActionChip("All Folders", AppIcons.Folder, colors.primary, onOpenAllFolders)
+                SmartActionChip("Clean Storage", AppIcons.Sparkles, Color(0xFF7C3AED), onOpenClean)
                 SmartActionChip("File System Tree", AppIcons.ListView, colors.accentAmber, onOpenFileSystemRoot)
                 SmartActionChip("Recent Files", AppIcons.Refresh, Color(0xFF059669), onOpenRecentFiles)
             }

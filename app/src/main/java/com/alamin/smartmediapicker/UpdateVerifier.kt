@@ -70,8 +70,8 @@ data class ApkZipCheckResult(
 )
 
 data class AppUpdateUiState(
-    val installedVersion: String = "1.4.1",
-    val installedVersionCode: Long = 5L,
+    val installedVersion: String = "1.5.0",
+    val installedVersionCode: Long = 6L,
     val latestRelease: GithubReleaseInfo? = null,
     val isChecking: Boolean = false,
     val isDownloading: Boolean = false,

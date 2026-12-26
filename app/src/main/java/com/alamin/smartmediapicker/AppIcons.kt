@@ -802,6 +802,39 @@ object AppIcons {
         }.build()
     }
 
+    val Sparkles: ImageVector by lazy {
+        ImageVector.Builder("Sparkles", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Main 4-point star
+                moveTo(11f, 3f)
+                lineTo(13.2f, 8.8f)
+                lineTo(19f, 11f)
+                lineTo(13.2f, 13.2f)
+                lineTo(11f, 19f)
+                lineTo(8.8f, 13.2f)
+                lineTo(3f, 11f)
+                lineTo(8.8f, 8.8f)
+                close()
+                // Small secondary sparkle
+                moveTo(18.5f, 15f)
+                lineTo(19.3f, 17.2f)
+                lineTo(21.5f, 18f)
+                lineTo(19.3f, 18.8f)
+                lineTo(18.5f, 21f)
+                lineTo(17.7f, 18.8f)
+                lineTo(15.5f, 18f)
+                lineTo(17.7f, 17.2f)
+                close()
+            }
+        }.build()
+    }
+
     fun forFolderPreset(preset: FolderPresetIcon): ImageVector = when (preset) {
         FolderPresetIcon.FOLDER -> Folder
         FolderPresetIcon.CAMERA -> Camera

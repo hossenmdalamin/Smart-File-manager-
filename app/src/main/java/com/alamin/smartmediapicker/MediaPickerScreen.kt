@@ -93,102 +93,112 @@ private enum class DestPickerPurpose { COPY, MOVE, ZIP }
 @Composable
 fun MediaPickerScreen(
     request: PickerRequest,
-    allFiles: List<FileEntry>,
-    allFolders: List<FolderEntry>,
-    appMediaGroups: List<AppMediaGroup>,
-    storageVolumes: List<StorageVolumeInfo>,
-    storageStats: StorageStats,
-    trashEntries: List<TrashEntry>,
-    vaultEntries: List<SafeVaultEntry>,
-    isLoading: Boolean,
-    hasPermission: Boolean,
-    isPartialAccess: Boolean,
-    hasAllFilesAccess: Boolean,
-    needsAllFilesPrompt: Boolean,
-    themeMode: AppThemeMode,
-    defaultStartTab: AppNavTab,
-    isDarkTheme: Boolean,
-    folderBrowseMode: FolderBrowseMode,
-    folderLayoutMode: ItemLayoutMode,
-    fileLayoutMode: ItemLayoutMode,
-    folderSortOrder: FolderSortOrder,
-    fileSortOrder: FileSortOrder,
-    showHiddenFiles: Boolean,
-    showFileExtensions: Boolean,
-    showWhatsAppStatuses: Boolean,
-    confirmBeforeTrash: Boolean,
-    largeFileThresholdMb: Int,
-    biometricEnabled: Boolean,
-    biometricAvailable: Boolean,
-    pinnedPaths: Set<String>,
-    starredPaths: Set<String>,
-    colorLabels: Map<String, ColorLabel>,
-    savedSearches: List<String>,
-    safTreeUris: Set<String>,
-    folderCustomizations: Map<String, FolderCustomization>,
-    watermarkConfig: WatermarkConfig,
-    processingMessage: String?,
-    statusError: String?,
-    editingFolder: FolderEntry?,
-    onStartEditFolder: (FolderEntry) -> Unit,
-    onDismissEditFolder: () -> Unit,
-    onApplyFolderCustomization: (String, FolderCustomization) -> Unit,
-    onPickFolderCustomImage: (String) -> Unit,
-    onResetFolderCustomization: (String) -> Unit,
-    onThemeModeChange: (AppThemeMode) -> Unit,
-    onStartTabChange: (AppNavTab) -> Unit,
-    onFolderBrowseModeChange: (FolderBrowseMode) -> Unit,
-    onFolderLayoutChange: (ItemLayoutMode) -> Unit,
-    onFileLayoutChange: (ItemLayoutMode) -> Unit,
-    onFolderSortChange: (FolderSortOrder) -> Unit,
-    onFileSortChange: (FileSortOrder) -> Unit,
-    onShowHiddenChange: (Boolean) -> Unit,
-    onShowExtensionsChange: (Boolean) -> Unit,
-    onShowStatusesChange: (Boolean) -> Unit,
-    onConfirmTrashChange: (Boolean) -> Unit,
-    onLargeThresholdChange: (Int) -> Unit,
-    onBiometricToggle: (Boolean) -> Unit,
-    onTogglePinFolder: (String) -> Unit,
-    onToggleStar: (String) -> Unit,
-    onSetColorLabel: (String, ColorLabel) -> Unit,
-    onSaveSearch: (String) -> Unit,
-    onRemoveSavedSearch: (String) -> Unit,
-    onAddSafFolder: () -> Unit,
-    onRemoveSafUri: (String) -> Unit,
-    onCreateNewFolder: (String, String) -> Unit,
-    onCreateTextFile: (String, String, String) -> Unit,
-    onRenameFile: (FileEntry, String) -> Unit,
-    onBatchRename: (List<FileEntry>, String, Int, Boolean) -> Unit,
-    onCopyFiles: (List<FileEntry>, String) -> Unit,
-    onMoveFiles: (List<FileEntry>, String) -> Unit,
-    onCompressZip: (List<FileEntry>, String, String) -> Unit,
-    onExtractZip: (FileEntry) -> Unit,
-    onMoveToTrash: (List<FileEntry>) -> Unit,
-    onRestoreTrash: (TrashEntry) -> Unit,
-    onDeleteTrashForever: (TrashEntry) -> Unit,
-    onEmptyTrash: () -> Unit,
-    onTriggerBiometric: (() -> Unit) -> Unit,
-    onAddFileToVault: (FileEntry?) -> Unit,
-    onOpenVaultEntry: (SafeVaultEntry) -> Unit,
-    onExportVaultEntry: (SafeVaultEntry) -> Unit,
-    onRemoveVaultEntry: (SafeVaultEntry) -> Unit,
-    onResetVaultPin: () -> Unit,
-    onOpenSafEntry: (SafEntry) -> Unit,
-    onCacheCleared: (Long) -> Unit,
-    onRefreshAll: () -> Unit,
-    onDismissError: () -> Unit,
-    onRequestPermission: () -> Unit,
-    onRequestAllFilesAccess: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onWatermarkConfigChange: (WatermarkConfig) -> Unit,
-    onPickLogo: () -> Unit,
-    onRemoveLogo: () -> Unit,
-    onOpenFileExternally: (FileEntry) -> Unit,
-    onSendMedia: (List<FileEntry>, Boolean) -> Unit,
-    onClosePicker: () -> Unit,
+    data: MediaPickerData,
+    prefs: MediaPickerPrefsState,
+    status: MediaPickerStatusState,
+    actions: MediaPickerActions,
     updateState: AppUpdateUiState,
     updateCallbacks: AppUpdateCallbacks,
+    cleanState: CleanUiState,
+    cleanCallbacks: CleanCallbacks,
 ) {
+    val allFiles = data.allFiles
+    val allFolders = data.allFolders
+    val appMediaGroups = data.appMediaGroups
+    val storageVolumes = data.storageVolumes
+    val storageStats = data.storageStats
+    val trashEntries = data.trashEntries
+    val vaultEntries = data.vaultEntries
+    val isLoading = data.isLoading
+    val hasPermission = data.hasPermission
+    val isPartialAccess = data.isPartialAccess
+    val hasAllFilesAccess = data.hasAllFilesAccess
+    val needsAllFilesPrompt = data.needsAllFilesPrompt
+
+    val themeMode = prefs.themeMode
+    val defaultStartTab = prefs.defaultStartTab
+    val isDarkTheme = prefs.isDarkTheme
+    val folderBrowseMode = prefs.folderBrowseMode
+    val folderLayoutMode = prefs.folderLayoutMode
+    val fileLayoutMode = prefs.fileLayoutMode
+    val folderSortOrder = prefs.folderSortOrder
+    val fileSortOrder = prefs.fileSortOrder
+    val showHiddenFiles = prefs.showHiddenFiles
+    val showFileExtensions = prefs.showFileExtensions
+    val showWhatsAppStatuses = prefs.showWhatsAppStatuses
+    val confirmBeforeTrash = prefs.confirmBeforeTrash
+    val largeFileThresholdMb = prefs.largeFileThresholdMb
+    val biometricEnabled = prefs.biometricEnabled
+    val biometricAvailable = prefs.biometricAvailable
+    val pinnedPaths = prefs.pinnedPaths
+    val starredPaths = prefs.starredPaths
+    val colorLabels = prefs.colorLabels
+    val savedSearches = prefs.savedSearches
+    val safTreeUris = prefs.safTreeUris
+    val folderCustomizations = prefs.folderCustomizations
+    val watermarkConfig = prefs.watermarkConfig
+
+    val processingMessage = status.processingMessage
+    val statusError = status.statusError
+    val editingFolder = status.editingFolder
+
+    val onStartEditFolder = actions.onStartEditFolder
+    val onDismissEditFolder = actions.onDismissEditFolder
+    val onApplyFolderCustomization = actions.onApplyFolderCustomization
+    val onPickFolderCustomImage = actions.onPickFolderCustomImage
+    val onResetFolderCustomization = actions.onResetFolderCustomization
+    val onThemeModeChange = actions.onThemeModeChange
+    val onStartTabChange = actions.onStartTabChange
+    val onFolderBrowseModeChange = actions.onFolderBrowseModeChange
+    val onFolderLayoutChange = actions.onFolderLayoutChange
+    val onFileLayoutChange = actions.onFileLayoutChange
+    val onFolderSortChange = actions.onFolderSortChange
+    val onFileSortChange = actions.onFileSortChange
+    val onShowHiddenChange = actions.onShowHiddenChange
+    val onShowExtensionsChange = actions.onShowExtensionsChange
+    val onShowStatusesChange = actions.onShowStatusesChange
+    val onConfirmTrashChange = actions.onConfirmTrashChange
+    val onLargeThresholdChange = actions.onLargeThresholdChange
+    val onBiometricToggle = actions.onBiometricToggle
+    val onTogglePinFolder = actions.onTogglePinFolder
+    val onToggleStar = actions.onToggleStar
+    val onSetColorLabel = actions.onSetColorLabel
+    val onSaveSearch = actions.onSaveSearch
+    val onRemoveSavedSearch = actions.onRemoveSavedSearch
+    val onAddSafFolder = actions.onAddSafFolder
+    val onRemoveSafUri = actions.onRemoveSafUri
+    val onCreateNewFolder = actions.onCreateNewFolder
+    val onCreateTextFile = actions.onCreateTextFile
+    val onRenameFile = actions.onRenameFile
+    val onBatchRename = actions.onBatchRename
+    val onCopyFiles = actions.onCopyFiles
+    val onMoveFiles = actions.onMoveFiles
+    val onCompressZip = actions.onCompressZip
+    val onExtractZip = actions.onExtractZip
+    val onMoveToTrash = actions.onMoveToTrash
+    val onRestoreTrash = actions.onRestoreTrash
+    val onDeleteTrashForever = actions.onDeleteTrashForever
+    val onEmptyTrash = actions.onEmptyTrash
+    val onTriggerBiometric = actions.onTriggerBiometric
+    val onAddFileToVault = actions.onAddFileToVault
+    val onOpenVaultEntry = actions.onOpenVaultEntry
+    val onExportVaultEntry = actions.onExportVaultEntry
+    val onRemoveVaultEntry = actions.onRemoveVaultEntry
+    val onResetVaultPin = actions.onResetVaultPin
+    val onOpenSafEntry = actions.onOpenSafEntry
+    val onCacheCleared = actions.onCacheCleared
+    val onRefreshAll = actions.onRefreshAll
+    val onDismissError = actions.onDismissError
+    val onRequestPermission = actions.onRequestPermission
+    val onRequestAllFilesAccess = actions.onRequestAllFilesAccess
+    val onOpenSettings = actions.onOpenSettings
+    val onWatermarkConfigChange = actions.onWatermarkConfigChange
+    val onPickLogo = actions.onPickLogo
+    val onRemoveLogo = actions.onRemoveLogo
+    val onOpenFileExternally = actions.onOpenFileExternally
+    val onSendMedia = actions.onSendMedia
+    val onClosePicker = actions.onClosePicker
+    val onToast = actions.onToast
     val colors = AppTheme.colors
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -208,6 +218,7 @@ fun MediaPickerScreen(
     var labelFilter by remember { mutableStateOf(ColorLabel.NONE) }
     var onlyLargeFiles by remember { mutableStateOf(false) }
     var onlyStarred by remember { mutableStateOf(false) }
+    var timelineViewEnabled by remember { mutableStateOf(false) }
 
     var selectedAppGroup by remember { mutableStateOf<AppMediaGroup?>(null) }
     var selectedFlatFolder by remember { mutableStateOf<FolderEntry?>(null) }
@@ -476,261 +487,98 @@ fun MediaPickerScreen(
         modifier = Modifier.fillMaxSize().background(colors.background).statusBarsPadding(),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // --- Top App Header ---
-            Row(
-                modifier = Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (request.isPickerMode) {
-                    IconButton(onClick = onClosePicker, modifier = Modifier.size(48.dp)) {
-                        Icon(AppIcons.ArrowBack, contentDescription = "Close", tint = colors.textPrimary)
-                    }
-                } else {
-                    Spacer(Modifier.width(8.dp))
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (request.isPickerMode) "Select File" else "Smart File Manager",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "v1.4 • WM ${if (watermarkConfig.enabled) "ON" else "OFF"} • ${allFiles.size} files",
-                        fontSize = 11.sp,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                    )
-                }
-                IconButton(onClick = onRefreshAll, modifier = Modifier.size(44.dp)) {
-                    Icon(AppIcons.Refresh, contentDescription = "Refresh", tint = colors.textSecondary, modifier = Modifier.size(20.dp))
-                }
-                Box {
-                    IconButton(onClick = { showThemeMenu = true }, modifier = Modifier.size(44.dp)) {
-                        Icon(if (isDarkTheme) AppIcons.Sun else AppIcons.Moon, contentDescription = "Theme", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
-                    }
-                    DropdownMenu(expanded = showThemeMenu, onDismissRequest = { showThemeMenu = false }) {
-                        AppThemeMode.entries.forEach { mode ->
-                            DropdownMenuItem(
-                                text = { Text("${mode.label} Theme", fontWeight = if (mode == themeMode) FontWeight.Bold else FontWeight.Normal) },
-                                leadingIcon = { if (mode == themeMode) Icon(AppIcons.Check, null, tint = colors.primary, modifier = Modifier.size(16.dp)) },
-                                onClick = { onThemeModeChange(mode); showThemeMenu = false },
-                            )
-                        }
-                    }
-                }
-                IconButton(onClick = { overlayScreen = AppOverlayScreen.SETTINGS }, modifier = Modifier.size(44.dp)) {
-                    Icon(AppIcons.Settings, contentDescription = "Settings", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
-                }
-            }
+            MediaTopHeader(
+                isPickerMode = request.isPickerMode,
+                versionName = updateState.installedVersion,
+                watermarkEnabled = watermarkConfig.enabled,
+                fileCount = allFiles.size,
+                isDarkTheme = isDarkTheme,
+                themeMode = themeMode,
+                showThemeMenu = showThemeMenu,
+                onToggleThemeMenu = { showThemeMenu = it },
+                onThemeModeChange = onThemeModeChange,
+                onClosePicker = onClosePicker,
+                onRefreshAll = onRefreshAll,
+                onOpenSettings = { overlayScreen = AppOverlayScreen.SETTINGS },
+            )
 
-            // --- Search Bar + Save Search + Saved Chips ---
-            Column(
-                modifier = Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 14.dp, vertical = 5.dp),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.surfaceMuted)
-                        .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(AppIcons.Search, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if (searchQuery.isEmpty()) {
-                            Text("Search apps, folders, files, dates…", color = colors.textMuted, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        BasicTextField(
-                            value = searchQuery,
-                            onValueChange = { q ->
-                                searchQuery = q
-                                if (q.isNotBlank() && activeTab == AppNavTab.HOME) activeTab = AppNavTab.FILES
-                            },
-                            singleLine = true,
-                            textStyle = TextStyle(color = colors.textPrimary, fontSize = 13.5.sp),
-                            cursorBrush = SolidColor(colors.primary),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (searchQuery.isNotBlank()) {
-                        Box(Modifier.size(30.dp).clip(CircleShape).clickable { onSaveSearch(searchQuery) }, contentAlignment = Alignment.Center) {
-                            Icon(AppIcons.Bookmark, contentDescription = "Save search", tint = colors.primary, modifier = Modifier.size(16.dp))
-                        }
-                        Box(Modifier.size(30.dp).clip(CircleShape).clickable { searchQuery = "" }, contentAlignment = Alignment.Center) {
-                            Icon(AppIcons.Close, contentDescription = "Clear", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                }
-                if (savedSearches.isNotEmpty() && activeTab == AppNavTab.FILES) {
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        savedSearches.forEach { sq ->
-                            SavedSearchChip(
-                                text = sq,
-                                onClick = { searchQuery = sq },
-                                onLongClick = { onRemoveSavedSearch(sq) },
-                            )
-                        }
-                    }
-                }
-            }
+            MediaSearchBar(
+                searchQuery = searchQuery,
+                savedSearches = if (activeTab == AppNavTab.FILES) savedSearches else emptyList(),
+                onQueryChange = { q ->
+                    searchQuery = q
+                    if (q.isNotBlank() && activeTab == AppNavTab.HOME) activeTab = AppNavTab.FILES
+                },
+                onSearchDone = { focusManager.clearFocus() },
+                onSaveSearch = { onSaveSearch(searchQuery) },
+                onRemoveSavedSearch = onRemoveSavedSearch,
+            )
 
-            // --- Tab Toolbars (Folders / Files) ---
             if (activeTab == AppNavTab.FOLDERS) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().background(colors.surface).padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.clip(RoundedCornerShape(11.dp)).background(colors.surfaceMuted).padding(3.dp)) {
-                            FolderBrowseMode.entries.forEach { mode ->
-                                val selected = folderBrowseMode == mode
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (selected) colors.surface else Color.Transparent)
-                                        .clickable { onFolderBrowseModeChange(mode); selectedFlatFolder = null }
-                                        .padding(horizontal = 11.dp, vertical = 6.dp),
-                                ) {
-                                    Text(mode.label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) colors.primary else colors.textSecondary)
-                                }
-                            }
-                        }
-                        Spacer(Modifier.weight(1f))
-                        if (folderBrowseMode == FolderBrowseMode.FILE_SYSTEM && hasAllFilesAccess) {
-                            IconButton(onClick = { showNewTextDialog = true }, modifier = Modifier.size(36.dp)) {
-                                Icon(AppIcons.PlusFile, contentDescription = "New text file", tint = colors.textSecondary, modifier = Modifier.size(19.dp))
-                            }
-                            IconButton(onClick = { newFolderNameInput = ""; showNewFolderDialog = true }, modifier = Modifier.size(36.dp)) {
-                                Icon(AppIcons.FolderPlus, contentDescription = "New folder", tint = colors.primary, modifier = Modifier.size(20.dp))
-                            }
-                        }
-                        val isInsideFlatFolder = folderBrowseMode == FolderBrowseMode.ALL_FOLDERS && selectedFlatFolder != null
-                        val currentLayout = if (isInsideFlatFolder || folderBrowseMode == FolderBrowseMode.FILE_SYSTEM) fileLayoutMode else folderLayoutMode
-                        Box(
-                            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(colors.surfaceMuted).clickable {
-                                val next = if (currentLayout == ItemLayoutMode.GRID) ItemLayoutMode.LIST else ItemLayoutMode.GRID
-                                if (isInsideFlatFolder || folderBrowseMode == FolderBrowseMode.FILE_SYSTEM) onFileLayoutChange(next) else onFolderLayoutChange(next)
-                            },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(if (currentLayout == ItemLayoutMode.GRID) AppIcons.ListView else AppIcons.GridView, contentDescription = "Switch layout", tint = colors.textPrimary, modifier = Modifier.size(18.dp))
-                        }
-                    }
-
-                    // Separate Folder-wise & File-wise Sort bar
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val showFolderSort = folderBrowseMode == FolderBrowseMode.FILE_SYSTEM || (folderBrowseMode == FolderBrowseMode.ALL_FOLDERS && selectedFlatFolder == null)
-                        val showFileSort = folderBrowseMode == FolderBrowseMode.FILE_SYSTEM || (folderBrowseMode == FolderBrowseMode.ALL_FOLDERS && selectedFlatFolder != null)
-                        if (showFolderSort) {
-                            Box {
-                                SortPillButton("Folders", folderSortOrder.label, colors.primary) { showFolderSortMenu = true }
-                                FolderSortDropdown(showFolderSortMenu, folderSortOrder, { onFolderSortChange(it); showFolderSortMenu = false }) { showFolderSortMenu = false }
-                            }
-                        }
-                        if (showFileSort) {
-                            Box {
-                                SortPillButton("Files", fileSortOrder.label, colors.accentAmber) { showFileSortMenu = true }
-                                FileSortDropdown(showFileSortMenu, fileSortOrder, { onFileSortChange(it); showFileSortMenu = false }) { showFileSortMenu = false }
-                            }
-                        }
-                        FilterChipPill(if (showHiddenFiles) "Hidden: On" else "Hidden: Off", showHiddenFiles) { onShowHiddenChange(!showHiddenFiles) }
-                        QuickWatermarkPill(watermarkConfig.enabled, { onWatermarkConfigChange(watermarkConfig.copy(enabled = !watermarkConfig.enabled)) }) { showWatermarkSheet = true }
-                    }
-
-                    if (folderBrowseMode == FolderBrowseMode.FILE_SYSTEM) {
-                        FileSystemBreadcrumbBar(currentFsPath, fsSortedSubFolders.size, fsSortedFiles.size) { currentFsPath = it }
-                    } else if (selectedFlatFolder != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(colors.primarySoft).padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(Modifier.clickable { selectedFlatFolder = null }, verticalAlignment = Alignment.CenterVertically) {
-                                Icon(AppIcons.ArrowBack, null, tint = colors.primary, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("All Folders", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.primary)
-                            }
-                            Text("  /  ${selectedFlatFolder!!.relativePath.ifBlank { selectedFlatFolder!!.name }}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.primarySoftText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
+                FoldersToolbar(
+                    folderBrowseMode = folderBrowseMode,
+                    hasAllFilesAccess = hasAllFilesAccess,
+                    selectedFlatFolder = selectedFlatFolder,
+                    folderLayoutMode = folderLayoutMode,
+                    fileLayoutMode = fileLayoutMode,
+                    folderSortOrder = folderSortOrder,
+                    fileSortOrder = fileSortOrder,
+                    showFolderSortMenu = showFolderSortMenu,
+                    showFileSortMenu = showFileSortMenu,
+                    showHiddenFiles = showHiddenFiles,
+                    watermarkEnabled = watermarkConfig.enabled,
+                    currentFsPath = currentFsPath,
+                    fsSubFolderCount = fsSortedSubFolders.size,
+                    fsFileCount = fsSortedFiles.size,
+                    onFolderBrowseModeChange = { onFolderBrowseModeChange(it); selectedFlatFolder = null },
+                    onClearSelectedFlatFolder = { selectedFlatFolder = null },
+                    onNewTextFile = { showNewTextDialog = true },
+                    onNewFolder = { newFolderNameInput = ""; showNewFolderDialog = true },
+                    onFolderLayoutChange = onFolderLayoutChange,
+                    onFileLayoutChange = onFileLayoutChange,
+                    onToggleFolderSortMenu = { showFolderSortMenu = it },
+                    onToggleFileSortMenu = { showFileSortMenu = it },
+                    onFolderSortChange = { onFolderSortChange(it); showFolderSortMenu = false },
+                    onFileSortChange = { onFileSortChange(it); showFileSortMenu = false },
+                    onToggleHidden = { onShowHiddenChange(!showHiddenFiles) },
+                    onToggleWatermark = { onWatermarkConfigChange(watermarkConfig.copy(enabled = !watermarkConfig.enabled)) },
+                    onOpenWatermarkSheet = { showWatermarkSheet = true },
+                    onNavigateFsPath = { currentFsPath = it },
+                )
             } else if (activeTab == AppNavTab.FILES) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().background(colors.surface).padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    // Categories + Smart Filters
-                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FileCategory.entries.forEach { cat ->
-                            if (request.allowedCategories.isNotEmpty() && cat != FileCategory.ALL && cat !in request.allowedCategories) return@forEach
-                            FilterChipPill(cat.label, activeCategoryFilter == cat && !onlyLargeFiles && !onlyStarred) {
-                                onlyLargeFiles = false; onlyStarred = false; activeCategoryFilter = cat
-                            }
-                        }
-                        FilterChipPill("Starred", onlyStarred) { onlyStarred = !onlyStarred }
-                        FilterChipPill("${largeFileThresholdMb}MB+", onlyLargeFiles) { onlyLargeFiles = !onlyLargeFiles }
-                        QuickWatermarkPill(watermarkConfig.enabled, { onWatermarkConfigChange(watermarkConfig.copy(enabled = !watermarkConfig.enabled)) }) { showWatermarkSheet = true }
-                    }
-                    // Date + Color Label filters + File Sort + Layout
-                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box {
-                            SortPillButton("Sort", fileSortOrder.label, colors.accentAmber) { showFileSortMenu = true }
-                            FileSortDropdown(showFileSortMenu, fileSortOrder, { onFileSortChange(it); showFileSortMenu = false }) { showFileSortMenu = false }
-                        }
-                        DateFilter.entries.filter { it != DateFilter.ANY || dateFilter != DateFilter.ANY }.forEach { df ->
-                            FilterChipPill(df.label, dateFilter == df) { dateFilter = if (dateFilter == df) DateFilter.ANY else df }
-                        }
-                        ColorLabel.entries.filter { it != ColorLabel.NONE }.forEach { lbl ->
-                            val sel = labelFilter == lbl
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(if (sel) Color(lbl.hex).copy(alpha = 0.2f) else colors.surfaceMuted)
-                                    .border(1.dp, if (sel) Color(lbl.hex) else colors.border, RoundedCornerShape(999.dp))
-                                    .clickable { labelFilter = if (sel) ColorLabel.NONE else lbl }
-                                    .padding(horizontal = 9.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(Modifier.size(8.dp).clip(CircleShape).background(Color(lbl.hex)))
-                                Spacer(Modifier.width(4.dp))
-                                Text(lbl.label, fontSize = 11.sp, color = colors.textPrimary)
-                            }
-                        }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${sortedFilteredFiles.size} items", fontSize = 12.sp, color = colors.textSecondary, modifier = Modifier.weight(1f))
-                        if (allowMultiSelect && sortedFilteredFiles.isNotEmpty()) {
-                            val allSel = selectedKeys.size >= sortedFilteredFiles.size
-                            TextButton(
-                                onClick = { selectedKeys = if (allSel) emptyList() else sortedFilteredFiles.map { it.key } },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            ) { Text(if (allSel) "Clear All" else "Select All", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.primary) }
-                        }
-                        Box(
-                            modifier = Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(colors.surfaceMuted).clickable {
-                                onFileLayoutChange(if (fileLayoutMode == ItemLayoutMode.GRID) ItemLayoutMode.LIST else ItemLayoutMode.GRID)
-                            },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(if (fileLayoutMode == ItemLayoutMode.GRID) AppIcons.ListView else AppIcons.GridView, contentDescription = "Toggle layout", tint = colors.textPrimary, modifier = Modifier.size(17.dp))
-                        }
-                    }
-                }
+                FilesToolbar(
+                    allowedCategories = request.allowedCategories,
+                    activeCategoryFilter = activeCategoryFilter,
+                    onlyLargeFiles = onlyLargeFiles,
+                    onlyStarred = onlyStarred,
+                    largeFileThresholdMb = largeFileThresholdMb,
+                    watermarkEnabled = watermarkConfig.enabled,
+                    fileSortOrder = fileSortOrder,
+                    showFileSortMenu = showFileSortMenu,
+                    dateFilter = dateFilter,
+                    labelFilter = labelFilter,
+                    itemCount = sortedFilteredFiles.size,
+                    timelineViewEnabled = timelineViewEnabled,
+                    allowMultiSelect = allowMultiSelect,
+                    allSelected = sortedFilteredFiles.isNotEmpty() && selectedKeys.size >= sortedFilteredFiles.size,
+                    fileLayoutMode = fileLayoutMode,
+                    onSelectCategory = { cat -> onlyLargeFiles = false; onlyStarred = false; activeCategoryFilter = cat },
+                    onToggleStarred = { onlyStarred = !onlyStarred },
+                    onToggleLarge = { onlyLargeFiles = !onlyLargeFiles },
+                    onToggleWatermark = { onWatermarkConfigChange(watermarkConfig.copy(enabled = !watermarkConfig.enabled)) },
+                    onOpenWatermarkSheet = { showWatermarkSheet = true },
+                    onToggleFileSortMenu = { showFileSortMenu = it },
+                    onFileSortChange = { onFileSortChange(it); showFileSortMenu = false },
+                    onSelectDateFilter = { df -> dateFilter = if (dateFilter == df) DateFilter.ANY else df },
+                    onSelectLabelFilter = { lbl -> labelFilter = if (labelFilter == lbl) ColorLabel.NONE else lbl },
+                    onToggleTimeline = { timelineViewEnabled = !timelineViewEnabled },
+                    onToggleSelectAll = {
+                        selectedKeys = if (selectedKeys.size >= sortedFilteredFiles.size) emptyList() else sortedFilteredFiles.map { it.key }
+                    },
+                    onToggleLayout = {
+                        onFileLayoutChange(if (fileLayoutMode == ItemLayoutMode.GRID) ItemLayoutMode.LIST else ItemLayoutMode.GRID)
+                    },
+                )
             }
 
             // --- Partial Permission Banner ---
@@ -781,7 +629,8 @@ fun MediaPickerScreen(
                             onOpenSafeFolder = { overlayScreen = AppOverlayScreen.SAFE_FOLDER },
                             onOpenTrash = { overlayScreen = AppOverlayScreen.TRASH },
                             onOpenLargeFiles = { activeCategoryFilter = FileCategory.ALL; onlyLargeFiles = true; onlyStarred = false; onFileSortChange(FileSortOrder.SIZE_DESC); activeTab = AppNavTab.FILES },
-                            onOpenRecentFiles = { activeCategoryFilter = FileCategory.ALL; onlyLargeFiles = false; onlyStarred = false; onFileSortChange(FileSortOrder.NEWEST); activeTab = AppNavTab.FILES },
+                            onOpenRecentFiles = { activeCategoryFilter = FileCategory.ALL; onlyLargeFiles = false; onlyStarred = false; timelineViewEnabled = true; onFileSortChange(FileSortOrder.NEWEST); activeTab = AppNavTab.FILES },
+                            onOpenClean = { activeTab = AppNavTab.CLEAN },
                             onOpenFileSystemRoot = { currentFsPath = ""; onFolderBrowseModeChange(FolderBrowseMode.FILE_SYSTEM); activeTab = AppNavTab.FOLDERS },
                             onOpenAllFolders = { selectedFlatFolder = null; onFolderBrowseModeChange(FolderBrowseMode.ALL_FOLDERS); activeTab = AppNavTab.FOLDERS },
                             onOpenPinnedFolder = { f -> onFolderBrowseModeChange(FolderBrowseMode.FILE_SYSTEM); currentFsPath = f.relativePath; activeTab = AppNavTab.FOLDERS },
@@ -803,6 +652,7 @@ fun MediaPickerScreen(
                             starredPaths = starredPaths,
                             colorLabels = colorLabels,
                             showExtensions = showFileExtensions,
+                            isPickerMode = request.isPickerMode,
                             onSelectApp = { selectedAppGroup = it },
                             onAddSafFolder = onAddSafFolder,
                             onOpenSafTree = { uri -> activeSafTreeUri = uri; overlayScreen = AppOverlayScreen.SAF_BROWSER },
@@ -815,6 +665,22 @@ fun MediaPickerScreen(
                             onToggleWatermark = { onWatermarkConfigChange(watermarkConfig.copy(enabled = !watermarkConfig.enabled)) },
                             onOpenWatermarkSettings = { showWatermarkSheet = true },
                             onFileSortChange = onFileSortChange,
+                            onMessage = onToast,
+                        )
+                    }
+                    activeTab == AppNavTab.CLEAN -> {
+                        CleanScreen(
+                            scanResult = cleanState.result,
+                            isScanning = cleanState.isScanning,
+                            scanStatus = cleanState.statusText,
+                            appGroups = appMediaGroups,
+                            largeThresholdMb = largeFileThresholdMb,
+                            hasAllFilesAccess = hasAllFilesAccess,
+                            onRunScan = cleanCallbacks.onRunScan,
+                            onMoveToTrash = { items -> requestTrash(items) },
+                            onDeleteEmptyFolder = cleanCallbacks.onDeleteEmptyFolder,
+                            onOpenFile = ::handleFileClick,
+                            onGrantAllFilesAccess = onRequestAllFilesAccess,
                         )
                     }
                     activeTab == AppNavTab.FOLDERS && folderBrowseMode == FolderBrowseMode.ALL_FOLDERS -> {
@@ -869,20 +735,36 @@ fun MediaPickerScreen(
                         )
                     }
                     else -> {
-                        FileCollectionContent(
-                            files = sortedFilteredFiles,
-                            layoutMode = fileLayoutMode,
-                            selectedKeys = selectedKeys,
-                            watermarkEnabled = watermarkConfig.enabled,
-                            starredPaths = starredPaths,
-                            colorLabels = colorLabels,
-                            showExtensions = showFileExtensions,
-                            bottomPaddingDp = if (selectedFiles.isNotEmpty()) 96 else 16,
-                            onFileClick = ::handleFileClick,
-                            onFileLongClick = { if (allowMultiSelect) toggleSelection(it) else previewFile = it },
-                            onToggleCheck = ::toggleSelection,
-                            onShowDetails = { previewFile = it },
-                        )
+                        if (timelineViewEnabled) {
+                            TimelineFileCollectionContent(
+                                files = sortedFilteredFiles,
+                                selectedKeys = selectedKeys,
+                                watermarkEnabled = watermarkConfig.enabled,
+                                starredPaths = starredPaths,
+                                colorLabels = colorLabels,
+                                showExtensions = showFileExtensions,
+                                bottomPaddingDp = if (selectedFiles.isNotEmpty()) 96 else 16,
+                                onFileClick = ::handleFileClick,
+                                onFileLongClick = { if (allowMultiSelect) toggleSelection(it) else previewFile = it },
+                                onToggleCheck = ::toggleSelection,
+                                onShowDetails = { previewFile = it },
+                            )
+                        } else {
+                            FileCollectionContent(
+                                files = sortedFilteredFiles,
+                                layoutMode = fileLayoutMode,
+                                selectedKeys = selectedKeys,
+                                watermarkEnabled = watermarkConfig.enabled,
+                                starredPaths = starredPaths,
+                                colorLabels = colorLabels,
+                                showExtensions = showFileExtensions,
+                                bottomPaddingDp = if (selectedFiles.isNotEmpty()) 96 else 16,
+                                onFileClick = ::handleFileClick,
+                                onFileLongClick = { if (allowMultiSelect) toggleSelection(it) else previewFile = it },
+                                onToggleCheck = ::toggleSelection,
+                                onShowDetails = { previewFile = it },
+                            )
+                        }
                     }
                 }
             }
@@ -1047,25 +929,35 @@ fun MediaPickerScreen(
     }
 
     previewFile?.let { item ->
+        val siblingImages = remember(item.key, activeTab, folderBrowseMode, sortedFilteredFiles, fsSortedFiles, liveSelectedAppGroup) {
+            if (!item.isImage) emptyList()
+            else when {
+                activeTab == AppNavTab.APPS && liveSelectedAppGroup != null -> liveSelectedAppGroup.files.filter { it.isImage }
+                activeTab == AppNavTab.FOLDERS && folderBrowseMode == FolderBrowseMode.FILE_SYSTEM -> fsSortedFiles.filter { it.isImage }
+                activeTab == AppNavTab.CLEAN -> listOf(item)
+                else -> sortedFilteredFiles.filter { it.isImage }
+            }.ifEmpty { listOf(item) }
+        }
         FilePreviewDialog(
             item = item,
-            isStarred = item.absolutePath in starredPaths,
-            colorLabel = colorLabels[item.absolutePath] ?: ColorLabel.NONE,
+            siblingImages = siblingImages,
+            starredPaths = starredPaths,
+            colorLabels = colorLabels,
             watermarkConfig = watermarkConfig,
             isPickerMode = request.isPickerMode,
             onOpenWatermarkSettings = { previewFile = null; showWatermarkSheet = true },
-            onShowDetails = { detailsFile = item },
-            onToggleStar = { onToggleStar(item.absolutePath) },
-            onAssignLabel = { labelTargetFile = item },
-            onRename = { previewFile = null; renameTarget = item },
-            onCopy = { previewFile = null; destPickerState = DestPickerPurpose.COPY to listOf(item) },
-            onMove = { previewFile = null; destPickerState = DestPickerPurpose.MOVE to listOf(item) },
-            onAddToSafeFolder = { previewFile = null; onAddFileToVault(item) },
-            onZipPreview = { previewFile = null; zipPreviewTarget = item },
-            onTrash = { previewFile = null; requestTrash(listOf(item)) },
-            onOpenExternally = { previewFile = null; onOpenFileExternally(item) },
-            onSend = { applyWm -> previewFile = null; onSendMedia(listOf(item), applyWm) },
-            onSelectForBatch = if (allowMultiSelect) { { toggleSelection(item); previewFile = null } } else null,
+            onShowDetails = { target -> detailsFile = target },
+            onToggleStar = { target -> onToggleStar(target.absolutePath) },
+            onAssignLabel = { target -> labelTargetFile = target },
+            onRename = { target -> previewFile = null; renameTarget = target },
+            onCopy = { target -> previewFile = null; destPickerState = DestPickerPurpose.COPY to listOf(target) },
+            onMove = { target -> previewFile = null; destPickerState = DestPickerPurpose.MOVE to listOf(target) },
+            onAddToSafeFolder = { target -> previewFile = null; onAddFileToVault(target) },
+            onZipPreview = { target -> previewFile = null; zipPreviewTarget = target },
+            onTrash = { target -> previewFile = null; requestTrash(listOf(target)) },
+            onOpenExternally = { target -> previewFile = null; onOpenFileExternally(target) },
+            onSend = { target, applyWm -> previewFile = null; onSendMedia(listOf(target), applyWm) },
+            onSelectForBatch = if (allowMultiSelect) { { target -> toggleSelection(target); previewFile = null } } else null,
             onDismiss = { previewFile = null },
         )
     }
@@ -1094,6 +986,7 @@ private fun MediaBottomNavBar(
         ) {
             BottomNavItem("Home", AppIcons.Home, activeTab == AppNavTab.HOME) { onSelectTab(AppNavTab.HOME) }
             BottomNavItem("Apps", AppIcons.AppsGrid, activeTab == AppNavTab.APPS) { onSelectTab(AppNavTab.APPS) }
+            BottomNavItem("Clean", AppIcons.Sparkles, activeTab == AppNavTab.CLEAN) { onSelectTab(AppNavTab.CLEAN) }
             BottomNavItem("Folders", AppIcons.Folder, activeTab == AppNavTab.FOLDERS) { onSelectTab(AppNavTab.FOLDERS) }
             BottomNavItem("Files", AppIcons.FilesIcon, activeTab == AppNavTab.FILES) { onSelectTab(AppNavTab.FILES) }
         }
@@ -1195,16 +1088,16 @@ private fun ProcessingOverlay(message: String?) {
 private fun BottomNavItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
     val colors = AppTheme.colors
     Column(
-        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp),
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (selected) colors.primarySoft else Color.Transparent).padding(horizontal = 12.dp, vertical = 3.dp),
+            modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (selected) colors.primarySoft else Color.Transparent).padding(horizontal = 10.dp, vertical = 3.dp),
         ) {
             Icon(icon, contentDescription = label, tint = if (selected) colors.primary else colors.textMuted, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.height(2.dp))
-        Text(label, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) colors.primary else colors.textMuted)
+        Text(label, fontSize = 10.5.sp, maxLines = 1, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) colors.primary else colors.textMuted)
     }
 }
 
@@ -1544,43 +1437,32 @@ private fun FolderListRow(
 @Composable
 private fun FilePreviewDialog(
     item: FileEntry,
-    isStarred: Boolean,
-    colorLabel: ColorLabel,
+    siblingImages: List<FileEntry>,
+    starredPaths: Set<String>,
+    colorLabels: Map<String, ColorLabel>,
     watermarkConfig: WatermarkConfig,
     isPickerMode: Boolean,
     onOpenWatermarkSettings: () -> Unit,
-    onShowDetails: () -> Unit,
-    onToggleStar: () -> Unit,
-    onAssignLabel: () -> Unit,
-    onRename: () -> Unit,
-    onCopy: () -> Unit,
-    onMove: () -> Unit,
-    onAddToSafeFolder: () -> Unit,
-    onZipPreview: () -> Unit,
-    onTrash: () -> Unit,
-    onOpenExternally: () -> Unit,
-    onSend: (Boolean) -> Unit,
-    onSelectForBatch: (() -> Unit)?,
+    onShowDetails: (FileEntry) -> Unit,
+    onToggleStar: (FileEntry) -> Unit,
+    onAssignLabel: (FileEntry) -> Unit,
+    onRename: (FileEntry) -> Unit,
+    onCopy: (FileEntry) -> Unit,
+    onMove: (FileEntry) -> Unit,
+    onAddToSafeFolder: (FileEntry) -> Unit,
+    onZipPreview: (FileEntry) -> Unit,
+    onTrash: (FileEntry) -> Unit,
+    onOpenExternally: (FileEntry) -> Unit,
+    onSend: (FileEntry, Boolean) -> Unit,
+    onSelectForBatch: ((FileEntry) -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val colors = AppTheme.colors
-    val context = LocalContext.current
+    var activeItem by remember(item.key) { mutableStateOf(item) }
+    val isStarred = activeItem.absolutePath in starredPaths
+    val colorLabel = colorLabels[activeItem.absolutePath] ?: ColorLabel.NONE
     var applyWm by remember(item.key, watermarkConfig.enabled) { mutableStateOf(watermarkConfig.enabled && item.isImage) }
     var showMenu by remember { mutableStateOf(false) }
-
-    val previewBitmap by produceState<Bitmap?>(null, item.uri, applyWm, watermarkConfig) {
-        if (!item.isMedia) { value = null; return@produceState }
-        value = withContext(Dispatchers.IO) {
-            if (item.isVideo) ThumbnailCache.load(context, "pv_${item.key}", item.uri, true, 800)
-            else {
-                val base = WatermarkEngine.decodeSampledBitmapWithExif(context, item.uri, 1080) ?: return@withContext null
-                if (!applyWm) base else {
-                    val logo = if (watermarkConfig.mode != WatermarkMode.TEXT) WatermarkEngine.loadLogoBitmap(watermarkConfig.logoPath) else null
-                    WatermarkEngine.applyWatermark(base, watermarkConfig, logo)
-                }
-            }
-        }
-    }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color(0xFF0B1120)).statusBarsPadding().navigationBarsPadding()) {
@@ -1588,64 +1470,44 @@ private fun FilePreviewDialog(
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDismiss) { Icon(AppIcons.Close, "Close", tint = Color.White) }
                 Column(Modifier.weight(1f)) {
-                    Text(item.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${item.formattedSize} • ${item.formattedDate}", color = Color(0xFF94A3B8), fontSize = 11.5.sp, maxLines = 1)
+                    Text(activeItem.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${activeItem.formattedSize} • ${activeItem.formattedDate}", color = Color(0xFF94A3B8), fontSize = 11.5.sp, maxLines = 1)
                 }
-                IconButton(onClick = onToggleStar) {
+                IconButton(onClick = { onToggleStar(activeItem) }) {
                     Icon(AppIcons.Star, "Star", tint = if (isStarred) Color(0xFFFBBF24) else Color.White)
                 }
                 Box {
                     IconButton(onClick = { showMenu = true }) { Icon(AppIcons.MoreVert, "Actions", tint = Color.White) }
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                        DropdownMenuItem(text = { Text("Rename") }, onClick = { showMenu = false; onRename() })
-                        DropdownMenuItem(text = { Text("Copy to…") }, onClick = { showMenu = false; onCopy() })
-                        DropdownMenuItem(text = { Text("Move to…") }, onClick = { showMenu = false; onMove() })
-                        DropdownMenuItem(text = { Text("Color Label (${colorLabel.label})") }, onClick = { showMenu = false; onAssignLabel() })
-                        DropdownMenuItem(text = { Text("Add Copy to Safe Folder") }, onClick = { showMenu = false; onAddToSafeFolder() })
-                        if (item.isZip) DropdownMenuItem(text = { Text("Inspect / Extract ZIP") }, onClick = { showMenu = false; onZipPreview() })
-                        DropdownMenuItem(text = { Text("Properties / Checksum") }, onClick = { showMenu = false; onShowDetails() })
-                        DropdownMenuItem(text = { Text("Move to Trash (30d)", color = colors.danger) }, onClick = { showMenu = false; onTrash() })
+                        DropdownMenuItem(text = { Text("Rename") }, onClick = { showMenu = false; onRename(activeItem) })
+                        DropdownMenuItem(text = { Text("Copy to…") }, onClick = { showMenu = false; onCopy(activeItem) })
+                        DropdownMenuItem(text = { Text("Move to…") }, onClick = { showMenu = false; onMove(activeItem) })
+                        DropdownMenuItem(text = { Text("Color Label (${colorLabel.label})") }, onClick = { showMenu = false; onAssignLabel(activeItem) })
+                        DropdownMenuItem(text = { Text("Add Copy to Safe Folder") }, onClick = { showMenu = false; onAddToSafeFolder(activeItem) })
+                        if (activeItem.isZip) DropdownMenuItem(text = { Text("Inspect / Extract ZIP") }, onClick = { showMenu = false; onZipPreview(activeItem) })
+                        DropdownMenuItem(text = { Text("Properties / Checksum") }, onClick = { showMenu = false; onShowDetails(activeItem) })
+                        DropdownMenuItem(text = { Text("Move to Trash (30d)", color = colors.danger) }, onClick = { showMenu = false; onTrash(activeItem) })
                     }
                 }
             }
 
-            Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                if (item.isMedia) {
-                    if (previewBitmap != null) Image(previewBitmap!!.asImageBitmap(), item.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
-                    else CircularProgressIndicator(color = colors.primary)
-                    if (item.isVideo) {
-                        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).clip(RoundedCornerShape(999.dp)).background(Color(0xCC0F172A)).clickable(onClick = onOpenExternally).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(AppIcons.Play, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Play Video • ${item.formattedDuration}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        }
-                    }
-                } else {
-                    val catColor = fileCategoryColor(item.category)
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF111827)).border(1.dp, Color(0xFF283548), RoundedCornerShape(20.dp)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)).background(catColor.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                            Icon(AppIcons.forFileCategory(item.category), null, tint = catColor, modifier = Modifier.size(36.dp))
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Text(item.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(6.dp))
-                        Text("${item.category.label} • ${item.formattedSize} • ${item.mimeType}", color = Color(0xFF94A3B8), fontSize = 12.sp, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(16.dp))
-                        OutlinedButton(onClick = onOpenExternally, shape = RoundedCornerShape(12.dp)) {
-                            Icon(AppIcons.ExternalOpen, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Open With App", color = Color.White)
-                        }
-                    }
-                }
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                FilePreviewViewerBody(
+                    item = item,
+                    siblingImages = siblingImages,
+                    applyWatermark = applyWm,
+                    watermarkConfig = watermarkConfig,
+                    onActiveImageChanged = { activeItem = it },
+                    onOpenExternally = { onOpenExternally(activeItem) },
+                )
             }
 
             Column(Modifier.fillMaxWidth().background(Color(0xFF111827)).padding(horizontal = 16.dp, vertical = 14.dp)) {
-                if (item.isImage) {
+                if (activeItem.isImage) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(if (applyWm) "Watermark will be applied" else "Original image will be sent", color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Tap sliders to customize watermark", color = Color(0xFF94A3B8), fontSize = 11.5.sp)
+                            Text("Pinch or double-tap to zoom • Swipe to browse", color = Color(0xFF94A3B8), fontSize = 11.5.sp)
                         }
                         IconButton(onClick = onOpenWatermarkSettings) { Icon(AppIcons.Sliders, "Settings", tint = Color(0xFF93C5FD)) }
                         Switch(checked = applyWm, onCheckedChange = { applyWm = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = colors.activeGreen))
@@ -1654,16 +1516,16 @@ private fun FilePreviewDialog(
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (onSelectForBatch != null) {
-                        Button(onClick = onSelectForBatch, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF334155), contentColor = Color.White), modifier = Modifier.weight(1f).height(46.dp)) {
+                        Button(onClick = { onSelectForBatch(activeItem) }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF334155), contentColor = Color.White), modifier = Modifier.weight(1f).height(46.dp)) {
                             Text("Select More", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                    if (!isPickerMode && item.isImage) {
-                        Button(onClick = onOpenExternally, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B), contentColor = Color.White), modifier = Modifier.height(46.dp)) {
+                    if (!isPickerMode && (activeItem.isImage || activeItem.isVideo)) {
+                        Button(onClick = { onOpenExternally(activeItem) }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B), contentColor = Color.White), modifier = Modifier.height(46.dp)) {
                             Icon(AppIcons.ExternalOpen, "Open with", modifier = Modifier.size(16.dp))
                         }
                     }
-                    Button(onClick = { onSend(applyWm) }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = colors.primary), modifier = Modifier.weight(1.4f).height(46.dp)) {
+                    Button(onClick = { onSend(activeItem, applyWm) }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = colors.primary), modifier = Modifier.weight(1.4f).height(46.dp)) {
                         Icon(AppIcons.Share, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(if (isPickerMode) "Send" else "Share", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -1703,5 +1565,343 @@ private fun EmptyState(title: String, subtitle: String) {
         Text(title, fontSize = 16.5.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary, textAlign = TextAlign.Center)
         Spacer(Modifier.height(4.dp))
         Text(subtitle, fontSize = 13.sp, color = colors.textSecondary, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun MediaTopHeader(
+    isPickerMode: Boolean,
+    versionName: String,
+    watermarkEnabled: Boolean,
+    fileCount: Int,
+    isDarkTheme: Boolean,
+    themeMode: AppThemeMode,
+    showThemeMenu: Boolean,
+    onToggleThemeMenu: (Boolean) -> Unit,
+    onThemeModeChange: (AppThemeMode) -> Unit,
+    onClosePicker: () -> Unit,
+    onRefreshAll: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val colors = AppTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (isPickerMode) {
+            IconButton(onClick = onClosePicker, modifier = Modifier.size(48.dp)) {
+                Icon(AppIcons.ArrowBack, contentDescription = "Close", tint = colors.textPrimary)
+            }
+        } else {
+            Spacer(Modifier.width(8.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = if (isPickerMode) "Select File" else "Smart File Manager",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "v$versionName • WM ${if (watermarkEnabled) "ON" else "OFF"} • $fileCount files",
+                fontSize = 11.sp,
+                color = colors.textSecondary,
+                maxLines = 1,
+            )
+        }
+        IconButton(onClick = onRefreshAll, modifier = Modifier.size(44.dp)) {
+            Icon(AppIcons.Refresh, contentDescription = "Refresh", tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+        }
+        Box {
+            IconButton(onClick = { onToggleThemeMenu(true) }, modifier = Modifier.size(44.dp)) {
+                Icon(if (isDarkTheme) AppIcons.Sun else AppIcons.Moon, contentDescription = "Theme", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+            }
+            DropdownMenu(expanded = showThemeMenu, onDismissRequest = { onToggleThemeMenu(false) }) {
+                AppThemeMode.entries.forEach { mode ->
+                    DropdownMenuItem(
+                        text = { Text("${mode.label} Theme", fontWeight = if (mode == themeMode) FontWeight.Bold else FontWeight.Normal) },
+                        leadingIcon = { if (mode == themeMode) Icon(AppIcons.Check, null, tint = colors.primary, modifier = Modifier.size(16.dp)) },
+                        onClick = { onThemeModeChange(mode); onToggleThemeMenu(false) },
+                    )
+                }
+            }
+        }
+        IconButton(onClick = onOpenSettings, modifier = Modifier.size(44.dp)) {
+            Icon(AppIcons.Settings, contentDescription = "Settings", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun MediaSearchBar(
+    searchQuery: String,
+    savedSearches: List<String>,
+    onQueryChange: (String) -> Unit,
+    onSearchDone: () -> Unit,
+    onSaveSearch: () -> Unit,
+    onRemoveSavedSearch: (String) -> Unit,
+) {
+    val colors = AppTheme.colors
+    Column(
+        modifier = Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 14.dp, vertical = 5.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.surfaceMuted)
+                .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(AppIcons.Search, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (searchQuery.isEmpty()) {
+                    Text("Search apps, folders, files, dates…", color = colors.textMuted, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = TextStyle(color = colors.textPrimary, fontSize = 13.5.sp),
+                    cursorBrush = SolidColor(colors.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearchDone() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (searchQuery.isNotBlank()) {
+                Box(Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onSaveSearch), contentAlignment = Alignment.Center) {
+                    Icon(AppIcons.Bookmark, contentDescription = "Save search", tint = colors.primary, modifier = Modifier.size(16.dp))
+                }
+                Box(Modifier.size(30.dp).clip(CircleShape).clickable { onQueryChange("") }, contentAlignment = Alignment.Center) {
+                    Icon(AppIcons.Close, contentDescription = "Clear", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+        if (savedSearches.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                savedSearches.forEach { sq ->
+                    SavedSearchChip(
+                        text = sq,
+                        onClick = { onQueryChange(sq) },
+                        onLongClick = { onRemoveSavedSearch(sq) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FoldersToolbar(
+    folderBrowseMode: FolderBrowseMode,
+    hasAllFilesAccess: Boolean,
+    selectedFlatFolder: FolderEntry?,
+    folderLayoutMode: ItemLayoutMode,
+    fileLayoutMode: ItemLayoutMode,
+    folderSortOrder: FolderSortOrder,
+    fileSortOrder: FileSortOrder,
+    showFolderSortMenu: Boolean,
+    showFileSortMenu: Boolean,
+    showHiddenFiles: Boolean,
+    watermarkEnabled: Boolean,
+    currentFsPath: String,
+    fsSubFolderCount: Int,
+    fsFileCount: Int,
+    onFolderBrowseModeChange: (FolderBrowseMode) -> Unit,
+    onClearSelectedFlatFolder: () -> Unit,
+    onNewTextFile: () -> Unit,
+    onNewFolder: () -> Unit,
+    onFolderLayoutChange: (ItemLayoutMode) -> Unit,
+    onFileLayoutChange: (ItemLayoutMode) -> Unit,
+    onToggleFolderSortMenu: (Boolean) -> Unit,
+    onToggleFileSortMenu: (Boolean) -> Unit,
+    onFolderSortChange: (FolderSortOrder) -> Unit,
+    onFileSortChange: (FileSortOrder) -> Unit,
+    onToggleHidden: () -> Unit,
+    onToggleWatermark: () -> Unit,
+    onOpenWatermarkSheet: () -> Unit,
+    onNavigateFsPath: (String) -> Unit,
+) {
+    val colors = AppTheme.colors
+    Column(
+        modifier = Modifier.fillMaxWidth().background(colors.surface).padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.clip(RoundedCornerShape(11.dp)).background(colors.surfaceMuted).padding(3.dp)) {
+                FolderBrowseMode.entries.forEach { mode ->
+                    val selected = folderBrowseMode == mode
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) colors.surface else Color.Transparent)
+                            .clickable { onFolderBrowseModeChange(mode) }
+                            .padding(horizontal = 11.dp, vertical = 6.dp),
+                    ) {
+                        Text(mode.label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) colors.primary else colors.textSecondary)
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            if (folderBrowseMode == FolderBrowseMode.FILE_SYSTEM && hasAllFilesAccess) {
+                IconButton(onClick = onNewTextFile, modifier = Modifier.size(36.dp)) {
+                    Icon(AppIcons.PlusFile, contentDescription = "New text file", tint = colors.textSecondary, modifier = Modifier.size(19.dp))
+                }
+                IconButton(onClick = onNewFolder, modifier = Modifier.size(36.dp)) {
+                    Icon(AppIcons.FolderPlus, contentDescription = "New folder", tint = colors.primary, modifier = Modifier.size(20.dp))
+                }
+            }
+            val isInsideFlatFolder = folderBrowseMode == FolderBrowseMode.ALL_FOLDERS && selectedFlatFolder != null
+            val currentLayout = if (isInsideFlatFolder || folderBrowseMode == FolderBrowseMode.FILE_SYSTEM) fileLayoutMode else folderLayoutMode
+            Box(
+                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(colors.surfaceMuted).clickable {
+                    val next = if (currentLayout == ItemLayoutMode.GRID) ItemLayoutMode.LIST else ItemLayoutMode.GRID
+                    if (isInsideFlatFolder || folderBrowseMode == FolderBrowseMode.FILE_SYSTEM) onFileLayoutChange(next) else onFolderLayoutChange(next)
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(if (currentLayout == ItemLayoutMode.GRID) AppIcons.ListView else AppIcons.GridView, contentDescription = "Switch layout", tint = colors.textPrimary, modifier = Modifier.size(18.dp))
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val showFolderSort = folderBrowseMode == FolderBrowseMode.FILE_SYSTEM || (folderBrowseMode == FolderBrowseMode.ALL_FOLDERS && selectedFlatFolder == null)
+            val showFileSort = folderBrowseMode == FolderBrowseMode.FILE_SYSTEM || (folderBrowseMode == FolderBrowseMode.ALL_FOLDERS && selectedFlatFolder != null)
+            if (showFolderSort) {
+                Box {
+                    SortPillButton("Folders", folderSortOrder.label, colors.primary) { onToggleFolderSortMenu(true) }
+                    FolderSortDropdown(showFolderSortMenu, folderSortOrder, onFolderSortChange) { onToggleFolderSortMenu(false) }
+                }
+            }
+            if (showFileSort) {
+                Box {
+                    SortPillButton("Files", fileSortOrder.label, colors.accentAmber) { onToggleFileSortMenu(true) }
+                    FileSortDropdown(showFileSortMenu, fileSortOrder, onFileSortChange) { onToggleFileSortMenu(false) }
+                }
+            }
+            FilterChipPill(if (showHiddenFiles) "Hidden: On" else "Hidden: Off", showHiddenFiles, onToggleHidden)
+            QuickWatermarkPill(watermarkEnabled, onToggleWatermark, onOpenWatermarkSheet)
+        }
+
+        if (folderBrowseMode == FolderBrowseMode.FILE_SYSTEM) {
+            FileSystemBreadcrumbBar(currentFsPath, fsSubFolderCount, fsFileCount, onNavigateFsPath)
+        } else if (selectedFlatFolder != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(colors.primarySoft).padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(Modifier.clickable(onClick = onClearSelectedFlatFolder), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(AppIcons.ArrowBack, null, tint = colors.primary, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("All Folders", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.primary)
+                }
+                Text("  /  ${selectedFlatFolder.relativePath.ifBlank { selectedFlatFolder.name }}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.primarySoftText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilesToolbar(
+    allowedCategories: Set<FileCategory>,
+    activeCategoryFilter: FileCategory,
+    onlyLargeFiles: Boolean,
+    onlyStarred: Boolean,
+    largeFileThresholdMb: Int,
+    watermarkEnabled: Boolean,
+    fileSortOrder: FileSortOrder,
+    showFileSortMenu: Boolean,
+    dateFilter: DateFilter,
+    labelFilter: ColorLabel,
+    itemCount: Int,
+    timelineViewEnabled: Boolean,
+    allowMultiSelect: Boolean,
+    allSelected: Boolean,
+    fileLayoutMode: ItemLayoutMode,
+    onSelectCategory: (FileCategory) -> Unit,
+    onToggleStarred: () -> Unit,
+    onToggleLarge: () -> Unit,
+    onToggleWatermark: () -> Unit,
+    onOpenWatermarkSheet: () -> Unit,
+    onToggleFileSortMenu: (Boolean) -> Unit,
+    onFileSortChange: (FileSortOrder) -> Unit,
+    onSelectDateFilter: (DateFilter) -> Unit,
+    onSelectLabelFilter: (ColorLabel) -> Unit,
+    onToggleTimeline: () -> Unit,
+    onToggleSelectAll: () -> Unit,
+    onToggleLayout: () -> Unit,
+) {
+    val colors = AppTheme.colors
+    Column(
+        modifier = Modifier.fillMaxWidth().background(colors.surface).padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FileCategory.entries.forEach { cat ->
+                if (allowedCategories.isNotEmpty() && cat != FileCategory.ALL && cat !in allowedCategories) return@forEach
+                FilterChipPill(cat.label, activeCategoryFilter == cat && !onlyLargeFiles && !onlyStarred) { onSelectCategory(cat) }
+            }
+            FilterChipPill("Starred", onlyStarred, onToggleStarred)
+            FilterChipPill("${largeFileThresholdMb}MB+", onlyLargeFiles, onToggleLarge)
+            QuickWatermarkPill(watermarkEnabled, onToggleWatermark, onOpenWatermarkSheet)
+        }
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                SortPillButton("Sort", fileSortOrder.label, colors.accentAmber) { onToggleFileSortMenu(true) }
+                FileSortDropdown(showFileSortMenu, fileSortOrder, onFileSortChange) { onToggleFileSortMenu(false) }
+            }
+            DateFilter.entries.filter { it != DateFilter.ANY || dateFilter != DateFilter.ANY }.forEach { df ->
+                FilterChipPill(df.label, dateFilter == df) { onSelectDateFilter(df) }
+            }
+            ColorLabel.entries.filter { it != ColorLabel.NONE }.forEach { lbl ->
+                val sel = labelFilter == lbl
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (sel) Color(lbl.hex).copy(alpha = 0.2f) else colors.surfaceMuted)
+                        .border(1.dp, if (sel) Color(lbl.hex) else colors.border, RoundedCornerShape(999.dp))
+                        .clickable { onSelectLabelFilter(lbl) }
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(Color(lbl.hex)))
+                    Spacer(Modifier.width(4.dp))
+                    Text(lbl.label, fontSize = 11.sp, color = colors.textPrimary)
+                }
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("$itemCount items", fontSize = 12.sp, color = colors.textSecondary, modifier = Modifier.weight(1f))
+            FilterChipPill("Timeline", timelineViewEnabled, onToggleTimeline)
+            Spacer(Modifier.width(4.dp))
+            if (allowMultiSelect && itemCount > 0) {
+                TextButton(
+                    onClick = onToggleSelectAll,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) { Text(if (allSelected) "Clear All" else "Select All", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.primary) }
+            }
+            if (!timelineViewEnabled) {
+                Box(
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(colors.surfaceMuted).clickable(onClick = onToggleLayout),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(if (fileLayoutMode == ItemLayoutMode.GRID) AppIcons.ListView else AppIcons.GridView, contentDescription = "Toggle layout", tint = colors.textPrimary, modifier = Modifier.size(17.dp))
+                }
+            }
+        }
     }
 }

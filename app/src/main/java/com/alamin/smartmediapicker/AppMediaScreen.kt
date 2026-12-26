@@ -69,6 +69,7 @@ fun AppMediaScreen(
     starredPaths: Set<String>,
     colorLabels: Map<String, ColorLabel>,
     showExtensions: Boolean,
+    isPickerMode: Boolean = false,
     onSelectApp: (AppMediaGroup?) -> Unit,
     onAddSafFolder: () -> Unit,
     onOpenSafTree: (Uri) -> Unit,
@@ -81,25 +82,75 @@ fun AppMediaScreen(
     onToggleWatermark: () -> Unit,
     onOpenWatermarkSettings: () -> Unit,
     onFileSortChange: (FileSortOrder) -> Unit,
+    onMessage: (String) -> Unit = {},
 ) {
     val colors = AppTheme.colors
     var subFilter by remember(selectedApp?.id) { mutableStateOf(AppMediaSubFilter.ALL) }
     var showSortMenu by remember { mutableStateOf(false) }
+    var showInstalledApks by remember { mutableStateOf(false) }
 
     if (selectedApp == null) {
-        val visibleGroups = remember(groups, searchQuery) {
-            val q = searchQuery.trim().lowercase()
-            if (q.isEmpty()) groups
-            else groups.filter { g ->
-                g.appName.lowercase().contains(q) || (g.packageName?.lowercase()?.contains(q) == true)
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (!isPickerMode) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.surface)
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.surfaceMuted)
+                            .padding(3.dp),
+                    ) {
+                        val tabs = listOf(false to "Media Folders", true to "Installed APKs")
+                        tabs.forEach { (isApkTab, label) ->
+                            val selected = showInstalledApks == isApkTab
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(if (selected) colors.surface else Color.Transparent)
+                                    .clickable { showInstalledApks = isApkTab }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) colors.primary else colors.textSecondary,
+                                )
+                            }
+                        }
+                    }
+                }
             }
-        }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+            if (showInstalledApks && !isPickerMode) {
+                androidx.activity.compose.BackHandler { showInstalledApks = false }
+                InstalledAppsScreen(
+                    searchQuery = searchQuery,
+                    onMessage = onMessage,
+                )
+                return
+            }
+
+            val visibleGroups = remember(groups, searchQuery) {
+                val q = searchQuery.trim().lowercase()
+                if (q.isEmpty()) groups
+                else groups.filter { g ->
+                    g.appName.lowercase().contains(q) || (g.packageName?.lowercase()?.contains(q) == true)
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
             item(key = "app_header_note") {
                 Column(
                     modifier = Modifier
@@ -198,6 +249,7 @@ fun AppMediaScreen(
                     AppMediaGroupCard(group = group, onClick = { onSelectApp(group) })
                 }
             }
+        }
         }
     } else {
         // Inside selected app

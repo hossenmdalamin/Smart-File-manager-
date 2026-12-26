@@ -92,6 +92,7 @@ data class StorageVolumeInfo(
 enum class AppNavTab(val label: String) {
     HOME("Home"),
     APPS("Apps"),
+    CLEAN("Clean"),
     FOLDERS("Folders"),
     FILES("Files"),
 }

@@ -2,7 +2,7 @@
 
 Offline-first Android file manager, **App Media Hub**, system **Media Picker**, and **Auto-Watermark** utility built with Kotlin & Jetpack Compose.
 
-> Current version: **v1.4.1** (`versionCode 5`) · Package: `com.alamin.smartmediapicker`
+> Current version: **v1.5.0** (`versionCode 6`) · Package: `com.alamin.smartmediapicker`
 
 ## Features
 
@@ -16,6 +16,10 @@ Offline-first Android file manager, **App Media Hub**, system **Media Picker**, 
 - **Temporary Trash (30-day auto-expiry):** Moves items safely to `.SmartFileManagerTrash` with restore support, countdown badges, manual permanent delete confirmation, and automatic cleanup of entries older than 30 days on app launch.
 - **Safe Folder (PIN + Fingerprint):** App-private vault protected by salted SHA-256 4–6 digit PIN and optional Android Biometric/Fingerprint unlock (`androidx.biometric:1.4.0`).
 - **Auto-Watermark & System Picker:** Works as an Android `GET_CONTENT` / `PICK` provider and direct sharer. When enabled, stamps a temporary copy (Text, Logo, or Both, 5 positions, 3 styles, size/opacity sliders, live preview) without modifying original files.
+- **Smart Clean Analyzer (`Clean`):** Offline scan for Duplicate Files (size + SHA-256, keeps oldest copy marked `KEEP`), Large Files (`20/50/100/500 MB+`), Old Screenshots (`30/60/90d+`), Sent/Forwarded Media, Blurry/Low-res Photos (Laplacian variance), Old APKs, Empty Folders (safely verifies emptiness before removal), and App Storage Insights chart. Suggestions move items to 30-day Trash instead of permanent deletion.
+- **Built-in Viewers:** Zoomable & swipeable Image Pager (pinch-to-zoom, double-tap, pan, live watermark preview), Video Player (`VideoView` + external fallback), Audio Player (`MediaPlayer` + seek slider), PDF Viewer (`PdfRenderer`), and Text/Code Viewer (512 KB cap + search filter).
+- **Recent Timeline View (`Files → Timeline`):** Groups files chronologically into `Today`, `Yesterday`, `This Week`, `Last 30 Days`, and `Older`.
+- **Installed Apps Manager (`Apps → Installed APKs`):** Lists user-installed apps with real icons, sort by name or size, APK backup to `Download/SmartFileManager_APKs`, APK sharing via `FileProvider`, and quick App Info shortcut.
 - **Verified In-App Updates (`Settings → App Updates`):** Checks GitHub Releases over HTTPS, compares numeric `versionCode` (via `update-metadata.json` or release-notes marker, with numeric semver fallback), selects an ABI-compatible APK, verifies SHA-256 (GitHub asset `digest` or `.sha256` checksum asset), validates APK ZIP/native ABIs/package/signature compatibility, supports progress & cancellation, and installs via Android's `PackageInstaller` session (with `FileProvider` `content://` fallback).
 - **Google Files-style Settings:** Theme (`System / Light / Dark`), default start tab, file extensions toggle, WhatsApp `.Statuses` toggle, Trash confirmation, Large File threshold, permissions status, SAF folder manager, and app cache cleaner.
 

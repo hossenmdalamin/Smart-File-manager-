@@ -350,7 +350,7 @@ fun SettingsScreen(
                 SettingsGroup("About") {
                     Text("Smart File Manager v${updateState.installedVersion}", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                     Spacer(Modifier.height(2.dp))
-                    Text("Offline-first • Internet access is used only for app updates • No ads or trackers. App Media, Safe Folder, 30-day Trash, Separate Folder/File Sorting, ZIP Tools & Auto-Watermark.", fontSize = 12.sp, color = colors.textSecondary, lineHeight = 17.sp)
+                    Text("Offline-first • Internet access is used only for app updates • No ads or trackers. App Media, Clean Storage Analyzer, Built-in Viewers (Images/Video/Audio/PDF/Text), Recent Timeline, Installed APK Backup/Share, Safe Folder, 30-day Trash, Separate Folder/File Sorting, ZIP Tools & Auto-Watermark.", fontSize = 12.sp, color = colors.textSecondary, lineHeight = 17.sp)
                 }
             }
         }
