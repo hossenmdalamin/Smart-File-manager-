@@ -493,10 +493,12 @@ class MainActivity : FragmentActivity() {
             try {
                 val release = GithubReleaseUpdater.fetchLatestRelease()
                 latestReleaseInfo = release
-                updateMessage = if (GithubReleaseUpdater.isNewerVersion(release.tagName, installedAppVersion)) {
-                    "A new version is available to download."
-                } else {
-                    "You're already using the latest version."
+                updateMessage = when {
+                    GithubReleaseUpdater.isNewerVersion(release.tagName, installedAppVersion) ->
+                        "A new version is available to download."
+                    GithubReleaseUpdater.isNewerVersion(installedAppVersion, release.tagName) ->
+                        "This installed build is newer than the latest published GitHub release."
+                    else -> "You're using the latest published version."
                 }
             } catch (error: Exception) {
                 latestReleaseInfo = null
@@ -534,7 +536,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun installDownloadedUpdate() {
-        val apkFile = downloadedUpdateApkPath?.let(::File)
+        val apkFile = downloadedUpdateApkPath?.let { File(it) }
         if (apkFile == null || !apkFile.isFile) {
             downloadedUpdateApkPath = null
             updateMessage = "The downloaded update is no longer available. Please download it again."
