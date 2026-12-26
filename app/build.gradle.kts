@@ -49,6 +49,16 @@ android {
         versionName = "1.6.0"
     }
 
+    // Produce one APK per supported ABI plus a universal fallback APK.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
     signingConfigs {
         if (hasCompleteReleaseSigning) {
             create("release") {
