@@ -11,8 +11,8 @@ android {
         applicationId = "com.alamin.smartmediapicker"
         minSdk = 24
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.4.0"
+        versionCode = 5
+        versionName = "1.4.1"
     }
 
     buildTypes {
