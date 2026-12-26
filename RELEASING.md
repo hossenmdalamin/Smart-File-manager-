@@ -1,118 +1,111 @@
 # Release Signing & Update Publishing Guide
 
-This document describes how to sign **Smart File Manager** (`com.alamin.smartmediapicker`) safely and how to format GitHub Releases so the in-app updater works reliably.
+This guide prepares signed **Smart File Manager** APKs for `com.alamin.smartmediapicker` and formats GitHub Release assets for the in-app updater.
 
----
+## 1. Configure local signing
 
-## 1. Configure Your Existing Release Signing Key
+Release builds do not silently fall back to the debug signing key. Keep the keystore and all passwords outside Git; never upload them to GitHub.
 
-Release builds **never** fall back to the debug signing key. Debug builds (`./gradlew assembleDebug`) and unit tests (`./gradlew testDebugUnitTest`) work without any signing setup.
+Set these four values in the untracked, gitignored `keystore.properties` file:
 
-To build a signed release APK (`./gradlew assembleRelease`), provide these four values using **one** of the options below (never commit real values):
-
-- `RELEASE_STORE_FILE` — path to your existing `.jks` / `.keystore` file (absolute, or relative to the repo root)
+- `RELEASE_STORE_FILE` — absolute path to the local `.jks` / `.keystore`
 - `RELEASE_STORE_PASSWORD` — keystore password
-- `RELEASE_KEY_ALIAS` — alias of your signing key inside the keystore
+- `RELEASE_KEY_ALIAS` — key alias
 - `RELEASE_KEY_PASSWORD` — key password
 
-### Option A: Local `keystore.properties` (recommended on your computer)
+The repository includes `keystore.properties.example` as a template. Do not commit the real `keystore.properties` or the keystore file.
+
+### Important: existing Debug Key versus production key
+
+Android app updates require the same package name, a higher numeric versionCode, and the same signing certificate (or a valid signing-certificate rotation lineage).
+
+If an already-installed copy was signed with the AntiGem/Termux Android Debug Key, reusing that exact same key is the practical way to preserve update compatibility for that installation. This is a compatibility measure, **not a production signing recommendation**. Debug keys are not appropriate as a long-term public production signing identity. Switching to a different production key later will prevent ordinary in-place updates unless a supported signing-key rotation is configured; uninstalling first removes local app data.
+
+Before publishing, compare the SHA-256 signer fingerprint of the installed/original APK and every newly built APK:
 
 ```bash
-cp keystore.properties.example keystore.properties
-```
-
-Edit `keystore.properties` (already ignored by `.gitignore`) with your real path and credentials.
-
-### Option B: User Gradle properties (`~/.gradle/gradle.properties`)
-
-Add the same four keys to `~/.gradle/gradle.properties` outside the repository.
-
-### Option C: Environment variables (CI / terminal)
-
-```bash
-export RELEASE_STORE_FILE="/path/to/your-existing-key.jks"
-export RELEASE_STORE_PASSWORD="..."
-export RELEASE_KEY_ALIAS="..."
-export RELEASE_KEY_PASSWORD="..."
-./gradlew assembleRelease --console=plain
-```
-
-> **Security Warning about JSON Key Backups**
->
-> An encrypted JSON backup containing fields like `PBKDF2-SHA256`, `AES-256-GCM`, `salt`, `iv`, `data`, and `publicKey` is **not** automatically an Android `.jks` / `.keystore` file. Do **not** commit it to this repository or assume it can sign APKs without verifying its format and private-key contents separately.
-
----
-
-## 2. Verify Signing Certificate Compatibility Before Publishing
-
-Android only allows updating an already-installed app when the new APK has:
-1. The same `applicationId` (`com.alamin.smartmediapicker`),
-2. A strictly higher numeric `versionCode`, and
-3. The **same signing certificate** (or a valid Android APK signature rotation lineage).
-
-Compare the SHA-256 certificate fingerprint of the currently installed/original APK with your newly built release APK:
-
-```bash
-# Inspect the original/installed APK (or pull base.apk with adb)
 apksigner verify --print-certs path/to/original-installed.apk
-
-# Inspect the newly built release APK
-apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
+apksigner verify --print-certs path/to/new-release.apk
 ```
 
-Confirm both outputs print the exact same `Signer #1 certificate SHA-256 digest`. A newly generated, unrelated key **cannot** update an existing installation without uninstalling first (which deletes user data).
+The signer certificate SHA-256 digests must match exactly.
 
-*(For reference, debug APKs built in AntiGem/Termux are signed by Android's local debug certificate, which differs between machines unless the same `debug.keystore` is used.)*
+## 2. Build the five APK variants locally
 
----
+The Android Gradle configuration creates APKs for:
 
-## 3. Release Asset & Checksum Naming Conventions
+- `arm64-v8a`
+- `armeabi-v7a`
+- `x86_64`
+- `x86`
+- `universal` (fallback containing all supported ABIs)
 
-Before creating a GitHub Release:
-1. Increment `versionCode` (strictly greater than the previously published release) and update `versionName` in `app/build.gradle.kts`.
-2. Build and sign APK(s) with your existing key.
-3. Name APK assets clearly by ABI so devices select the right architecture:
-   - `Smart-File-Manager-v<versionName>-arm64-v8a.apk` (also matches `arm64`)
-   - `Smart-File-Manager-v<versionName>-armeabi-v7a.apk` (also matches `armv7`)
-   - `Smart-File-Manager-v<versionName>-x86_64.apk`
-   - `Smart-File-Manager-v<versionName>-x86.apk`
-   - `Smart-File-Manager-v<versionName>-universal.apk` (used as fallback when no exact ABI match exists)
-
-### SHA-256 Checksum Asset (Fallback Verification)
-
-The in-app updater **prefers GitHub's built-in `digest` (`sha256:...`)** metadata on each release asset. If unavailable, it looks for a matching checksum asset in the same release:
-- `<assetName>.sha256` (preferred), e.g., `Smart-File-Manager-v1.4.2-arm64-v8a.apk.sha256`
-- `<assetName>.sha256.txt` / `<assetName>.sha256sum`
-- `SHA256SUMS.txt` / `checksums.sha256`
-
-Generate one with:
+Build and run the unit tests from the repository root:
 
 ```bash
-sha256sum Smart-File-Manager-v1.4.2-arm64-v8a.apk > Smart-File-Manager-v1.4.2-arm64-v8a.apk.sha256
+./gradlew clean testDebugUnitTest assembleRelease --console=plain
 ```
 
-If both GitHub's `digest` and an `update-metadata.json` checksum are present and disagree, the updater rejects the download. When GitHub's `digest` is absent, the updater fetches the matching `.sha256` checksum asset as a fallback (and cross-checks it against `update-metadata.json` if present). If **no** trusted checksum is available, the updater refuses to install the APK.
+The signed Gradle outputs should appear under `app/build/outputs/apk/release/`. Do not publish if the build or tests fail.
 
----
+## 3. Package release assets and checksums
 
-## 4. Recommended Release Metadata Asset: `update-metadata.json`
+After a successful signed Release build, run:
 
-Upload an optional `update-metadata.json` asset alongside your APKs so the updater compares exact numeric Android `versionCode` values instead of falling back to tag parsing:
+```bash
+bash scripts/package-release.sh
+```
+
+The script reads `versionName` and `versionCode` from `app/build.gradle.kts`, copies the five signed APKs, and calculates checksums from the final APK bytes. It creates:
+
+```text
+release-assets/v<versionName>/
+  Smart-File-Manager-v<versionName>-arm64-v8a.apk
+  Smart-File-Manager-v<versionName>-arm64-v8a.apk.sha256
+  Smart-File-Manager-v<versionName>-armeabi-v7a.apk
+  Smart-File-Manager-v<versionName>-armeabi-v7a.apk.sha256
+  Smart-File-Manager-v<versionName>-x86_64.apk
+  Smart-File-Manager-v<versionName>-x86_64.apk.sha256
+  Smart-File-Manager-v<versionName>-x86.apk
+  Smart-File-Manager-v<versionName>-x86.apk.sha256
+  Smart-File-Manager-v<versionName>-universal.apk
+  Smart-File-Manager-v<versionName>-universal.apk.sha256
+  update-metadata.json
+  SHA256SUMS.txt
+```
+
+The script intentionally stops if that version's output folder already exists, to avoid silently mixing old and new APKs. Move or remove the old folder before packaging again.
+
+## 4. Publish the GitHub Release
+
+Create a **stable** GitHub Release with tag `v<versionName>` (for this build: `v1.6.0`). Include a release-note line with the exact numeric version code, for example:
+
+```text
+versionCode: 7
+```
+
+Upload every file inside `release-assets/v<versionName>/` as a release asset. Do not upload the keystore or `keystore.properties`.
+
+The in-app updater prefers GitHub's built-in asset digest (`sha256:...`). If unavailable, it supports the matching `<apk-name>.sha256` asset and `update-metadata.json`. If trusted checksums are missing or disagree, the updater blocks installation.
+
+## 5. Metadata format
+
+The packaging script generates `update-metadata.json` using the actual SHA-256 digest of each packaged APK. Its structure is:
 
 ```json
 {
   "schemaVersion": 1,
   "packageName": "com.alamin.smartmediapicker",
-  "versionCode": 6,
-  "versionName": "1.4.2",
+  "versionCode": 7,
+  "versionName": "1.6.0",
   "assets": [
     {
-      "name": "Smart-File-Manager-v1.4.2-arm64-v8a.apk",
+      "name": "Smart-File-Manager-v1.6.0-arm64-v8a.apk",
       "abi": "arm64-v8a",
-      "sha256": "<64-char-lowercase-sha256-hex>"
+      "sha256": "<64-character-lowercase-sha256-hex>"
     }
   ]
 }
 ```
 
-If `update-metadata.json` is omitted, the updater checks for a line like `versionCode: 6` in the release body, and finally falls back to numeric dotted version comparison on `tag_name` vs `versionName`.
+The real generated file contains one entry for each of the four ABI-specific APKs and the universal APK. Do not hand-edit its hashes after packaging.
