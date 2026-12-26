@@ -186,16 +186,8 @@ fun MediaPickerScreen(
     onOpenFileExternally: (FileEntry) -> Unit,
     onSendMedia: (List<FileEntry>, Boolean) -> Unit,
     onClosePicker: () -> Unit,
-    installedVersion: String,
-    latestReleaseInfo: GithubReleaseInfo?,
-    updateAvailable: Boolean,
-    isCheckingForUpdates: Boolean,
-    isDownloadingUpdate: Boolean,
-    downloadedUpdateReady: Boolean,
-    updateMessage: String?,
-    onCheckForUpdates: () -> Unit,
-    onDownloadUpdate: () -> Unit,
-    onInstallUpdate: () -> Unit,
+    updateState: AppUpdateUiState,
+    updateCallbacks: AppUpdateCallbacks,
 ) {
     val colors = AppTheme.colors
     val context = LocalContext.current
@@ -385,16 +377,8 @@ fun MediaPickerScreen(
                 hasMediaPermission = hasPermission,
                 trashCount = trashEntries.size,
                 safUris = safTreeUris,
-                installedVersion = installedVersion,
-                latestRelease = latestReleaseInfo,
-                updateAvailable = updateAvailable,
-                isCheckingForUpdates = isCheckingForUpdates,
-                isDownloadingUpdate = isDownloadingUpdate,
-                downloadedUpdateReady = downloadedUpdateReady,
-                updateMessage = updateMessage,
-                onCheckForUpdates = onCheckForUpdates,
-                onDownloadUpdate = onDownloadUpdate,
-                onInstallUpdate = onInstallUpdate,
+                updateState = updateState,
+                updateCallbacks = updateCallbacks,
                 onBack = { overlayScreen = AppOverlayScreen.NONE },
                 onThemeModeChange = onThemeModeChange,
                 onStartTabChange = onStartTabChange,
@@ -904,91 +888,34 @@ fun MediaPickerScreen(
             }
 
             // --- Bottom Navigation (4 destinations) ---
-            Surface(color = colors.surface, shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth().border(0.5.dp, colors.border)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(60.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BottomNavItem("Home", AppIcons.Home, activeTab == AppNavTab.HOME) { activeTab = AppNavTab.HOME }
-                    BottomNavItem("Apps", AppIcons.AppsGrid, activeTab == AppNavTab.APPS) { activeTab = AppNavTab.APPS }
-                    BottomNavItem("Folders", AppIcons.Folder, activeTab == AppNavTab.FOLDERS) { activeTab = AppNavTab.FOLDERS }
-                    BottomNavItem("Files", AppIcons.FilesIcon, activeTab == AppNavTab.FILES) { activeTab = AppNavTab.FILES }
-                }
-            }
+            MediaBottomNavBar(
+                activeTab = activeTab,
+                onSelectTab = { activeTab = it },
+            )
         }
 
         // --- Floating Multi-Select File Operations Bar ---
-        AnimatedVisibility(
+        MultiSelectActionBar(
             visible = selectedFiles.isNotEmpty(),
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 66.dp, start = 10.dp, end = 10.dp),
-        ) {
-            Surface(
-                shadowElevation = 10.dp,
-                color = colors.surface,
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth().border(1.dp, colors.border, RoundedCornerShape(18.dp)),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.padding(end = 6.dp)) {
-                        Text("${selectedFiles.size}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.primary)
-                        Text("sel", fontSize = 10.sp, color = colors.textMuted)
-                    }
-                    IconButton(onClick = { destPickerState = DestPickerPurpose.COPY to selectedFiles }, modifier = Modifier.size(38.dp)) {
-                        Icon(AppIcons.Copy, "Copy", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
-                    }
-                    IconButton(onClick = { destPickerState = DestPickerPurpose.MOVE to selectedFiles }, modifier = Modifier.size(38.dp)) {
-                        Icon(AppIcons.Move, "Move", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
-                    }
-                    IconButton(onClick = { requestTrash(selectedFiles) }, modifier = Modifier.size(38.dp)) {
-                        Icon(AppIcons.Trash, "Trash", tint = colors.danger, modifier = Modifier.size(19.dp))
-                    }
-                    Box {
-                        IconButton(onClick = { showMoreSelMenu = true }, modifier = Modifier.size(38.dp)) {
-                            Icon(AppIcons.MoreVert, "More", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
-                        }
-                        DropdownMenu(expanded = showMoreSelMenu, onDismissRequest = { showMoreSelMenu = false }) {
-                            if (selectedFiles.size == 1) {
-                                DropdownMenuItem(text = { Text("Rename") }, onClick = { showMoreSelMenu = false; renameTarget = selectedFiles.first() })
-                            } else {
-                                DropdownMenuItem(text = { Text("Batch Rename") }, onClick = { showMoreSelMenu = false; showBatchRenameDialog = true })
-                            }
-                            DropdownMenuItem(text = { Text("Compress to ZIP") }, onClick = { showMoreSelMenu = false; destPickerState = DestPickerPurpose.ZIP to selectedFiles })
-                            DropdownMenuItem(text = { Text("Clear Selection") }, onClick = { showMoreSelMenu = false; selectedKeys = emptyList() })
-                        }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Button(
-                        onClick = { onSendMedia(selectedFiles, watermarkConfig.enabled) },
-                        shape = RoundedCornerShape(11.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        Icon(AppIcons.Share, null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(if (request.isPickerMode) "Send" else "Share", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        }
+            selectedCount = selectedFiles.size,
+            isPickerMode = request.isPickerMode,
+            showMoreMenu = showMoreSelMenu,
+            onToggleMoreMenu = { showMoreSelMenu = it },
+            onCopy = { destPickerState = DestPickerPurpose.COPY to selectedFiles },
+            onMove = { destPickerState = DestPickerPurpose.MOVE to selectedFiles },
+            onTrash = { requestTrash(selectedFiles) },
+            onRename = {
+                showMoreSelMenu = false
+                if (selectedFiles.size == 1) renameTarget = selectedFiles.first() else showBatchRenameDialog = true
+            },
+            onCompress = { showMoreSelMenu = false; destPickerState = DestPickerPurpose.ZIP to selectedFiles },
+            onClear = { showMoreSelMenu = false; selectedKeys = emptyList() },
+            onShare = { onSendMedia(selectedFiles, watermarkConfig.enabled) },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
 
         // --- Processing Overlay ---
-        if (processingMessage != null) {
-            Box(Modifier.fillMaxSize().background(Color(0x990B1120)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
-                Surface(color = colors.surface, shape = RoundedCornerShape(20.dp), shadowElevation = 8.dp) {
-                    Column(Modifier.padding(horizontal = 28.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = colors.primary)
-                        Spacer(Modifier.height(14.dp))
-                        Text(processingMessage, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, textAlign = TextAlign.Center)
-                    }
-                }
-            }
-        }
+        ProcessingOverlay(message = processingMessage)
     }
 
     // --- Dialogs & Bottom Sheets ---
@@ -1150,6 +1077,117 @@ fun MediaPickerScreen(
             text = { Text(msg, fontSize = 14.sp) },
             confirmButton = { Button(onClick = onDismissError, colors = ButtonDefaults.buttonColors(containerColor = colors.primary)) { Text("OK") } },
         )
+    }
+}
+
+@Composable
+private fun MediaBottomNavBar(
+    activeTab: AppNavTab,
+    onSelectTab: (AppNavTab) -> Unit,
+) {
+    val colors = AppTheme.colors
+    Surface(color = colors.surface, shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth().border(0.5.dp, colors.border)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(60.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BottomNavItem("Home", AppIcons.Home, activeTab == AppNavTab.HOME) { onSelectTab(AppNavTab.HOME) }
+            BottomNavItem("Apps", AppIcons.AppsGrid, activeTab == AppNavTab.APPS) { onSelectTab(AppNavTab.APPS) }
+            BottomNavItem("Folders", AppIcons.Folder, activeTab == AppNavTab.FOLDERS) { onSelectTab(AppNavTab.FOLDERS) }
+            BottomNavItem("Files", AppIcons.FilesIcon, activeTab == AppNavTab.FILES) { onSelectTab(AppNavTab.FILES) }
+        }
+    }
+}
+
+@Composable
+private fun MultiSelectActionBar(
+    visible: Boolean,
+    selectedCount: Int,
+    isPickerMode: Boolean,
+    showMoreMenu: Boolean,
+    onToggleMoreMenu: (Boolean) -> Unit,
+    onCopy: () -> Unit,
+    onMove: () -> Unit,
+    onTrash: () -> Unit,
+    onRename: () -> Unit,
+    onCompress: () -> Unit,
+    onClear: () -> Unit,
+    onShare: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = AppTheme.colors
+    AnimatedVisibility(
+        visible = visible,
+        enter = slideInVertically { it } + fadeIn(),
+        exit = slideOutVertically { it } + fadeOut(),
+        modifier = modifier.navigationBarsPadding().padding(bottom = 66.dp, start = 10.dp, end = 10.dp),
+    ) {
+        Surface(
+            shadowElevation = 10.dp,
+            color = colors.surface,
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, colors.border, RoundedCornerShape(18.dp)),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.padding(end = 6.dp)) {
+                    Text("$selectedCount", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.primary)
+                    Text("sel", fontSize = 10.sp, color = colors.textMuted)
+                }
+                IconButton(onClick = onCopy, modifier = Modifier.size(38.dp)) {
+                    Icon(AppIcons.Copy, "Copy", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
+                }
+                IconButton(onClick = onMove, modifier = Modifier.size(38.dp)) {
+                    Icon(AppIcons.Move, "Move", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
+                }
+                IconButton(onClick = onTrash, modifier = Modifier.size(38.dp)) {
+                    Icon(AppIcons.Trash, "Trash", tint = colors.danger, modifier = Modifier.size(19.dp))
+                }
+                Box {
+                    IconButton(onClick = { onToggleMoreMenu(true) }, modifier = Modifier.size(38.dp)) {
+                        Icon(AppIcons.MoreVert, "More", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
+                    }
+                    DropdownMenu(expanded = showMoreMenu, onDismissRequest = { onToggleMoreMenu(false) }) {
+                        DropdownMenuItem(
+                            text = { Text(if (selectedCount == 1) "Rename" else "Batch Rename") },
+                            onClick = onRename,
+                        )
+                        DropdownMenuItem(text = { Text("Compress to ZIP") }, onClick = onCompress)
+                        DropdownMenuItem(text = { Text("Clear Selection") }, onClick = onClear)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Button(
+                    onClick = onShare,
+                    shape = RoundedCornerShape(11.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Icon(AppIcons.Share, null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(if (isPickerMode) "Send" else "Share", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProcessingOverlay(message: String?) {
+    val colors = AppTheme.colors
+    if (message != null) {
+        Box(Modifier.fillMaxSize().background(Color(0x990B1120)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
+            Surface(color = colors.surface, shape = RoundedCornerShape(20.dp), shadowElevation = 8.dp) {
+                Column(Modifier.padding(horizontal = 28.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(color = colors.primary)
+                    Spacer(Modifier.height(14.dp))
+                    Text(message, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, textAlign = TextAlign.Center)
+                }
+            }
+        }
     }
 }
 

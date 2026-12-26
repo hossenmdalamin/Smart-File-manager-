@@ -9,3 +9,8 @@ build/
 *.aab
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pepk
+keystore.properties
+signing.properties

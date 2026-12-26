@@ -20,9 +20,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -68,17 +71,38 @@ class MainActivity : FragmentActivity() {
     private var statusError by mutableStateOf<String?>(null)
 
     private var installedAppVersion by mutableStateOf("1.4.1")
+    private var installedAppVersionCode by mutableStateOf(5L)
     private var latestReleaseInfo by mutableStateOf<GithubReleaseInfo?>(null)
     private var isCheckingForUpdates by mutableStateOf(false)
     private var isDownloadingUpdate by mutableStateOf(false)
+    private var isInstallingUpdate by mutableStateOf(false)
+    private var downloadProgress by mutableStateOf<Float?>(null)
+    private var downloadedBytes by mutableStateOf(0L)
+    private var downloadTotalBytes by mutableStateOf(0L)
     private var updateMessage by mutableStateOf<String?>(null)
     private var downloadedUpdateApkPath by mutableStateOf<String?>(null)
+    private var needsUnknownSourcePermission by mutableStateOf(false)
+    private var activeDownloadJob: Job? = null
 
     private lateinit var pickerRequest: PickerRequest
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { _ -> refreshPermissionAndLoad() }
+
+    private val unknownSourcesLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val allowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            packageManager.canRequestPackageInstalls()
+        } else true
+        needsUnknownSourcePermission = !allowed
+        updateMessage = if (allowed) {
+            "Install permission granted. Tap Install Update to continue."
+        } else {
+            "Permission to install unknown apps was not granted. Enable it to install updates."
+        }
+    }
 
     private val logoPickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -162,10 +186,48 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         pickerRequest = parsePickerRequest(intent)
         loadAllPreferences()
-        installedAppVersion = runCatching {
-            packageManager.getPackageInfo(packageName, 0).versionName ?: installedAppVersion
-        }.getOrDefault(installedAppVersion)
+        val pkgInfo = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, 0)
+            }
+        }.getOrNull()
+        installedAppVersion = pkgInfo?.versionName ?: installedAppVersion
+        installedAppVersionCode = pkgInfo?.let { PackageInfoCompat.getLongVersionCode(it) } ?: installedAppVersionCode
+        needsUnknownSourcePermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !packageManager.canRequestPackageInstalls()
         updatePermissionState()
+
+        lifecycleScope.launch {
+            UpdateInstallEvents.events.collect { event ->
+                when (event) {
+                    is UpdateInstallEvent.PendingUserAction -> {
+                        updateMessage = "Review and confirm the update in Android's package installer."
+                        runCatching {
+                            startActivity(event.confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }.onFailure {
+                            isInstallingUpdate = false
+                            updateMessage = "Could not open Android's confirmation screen: ${it.message ?: "Unknown error"}"
+                        }
+                    }
+                    UpdateInstallEvent.Success -> {
+                        isInstallingUpdate = false
+                        downloadedUpdateApkPath = null
+                        updateMessage = "Update installed successfully."
+                    }
+                    is UpdateInstallEvent.Cancelled -> {
+                        isInstallingUpdate = false
+                        updateMessage = event.message
+                    }
+                    is UpdateInstallEvent.Failed -> {
+                        isInstallingUpdate = false
+                        updateMessage = event.message
+                    }
+                }
+            }
+        }
 
         // Auto-purge items inside our Trash bin that expired (>30 days old)
         lifecycleScope.launch {
@@ -235,18 +297,27 @@ class MainActivity : FragmentActivity() {
                     processingMessage = processingMessage,
                     statusError = statusError,
                     editingFolder = editingFolder,
-                    installedVersion = installedAppVersion,
-                    latestReleaseInfo = latestReleaseInfo,
-                    updateAvailable = latestReleaseInfo?.let {
-                        GithubReleaseUpdater.isNewerVersion(it.tagName, installedAppVersion)
-                    } == true,
-                    isCheckingForUpdates = isCheckingForUpdates,
-                    isDownloadingUpdate = isDownloadingUpdate,
-                    downloadedUpdateReady = downloadedUpdateApkPath?.let { File(it).isFile } == true,
-                    updateMessage = updateMessage,
-                    onCheckForUpdates = { checkForAppUpdates() },
-                    onDownloadUpdate = { downloadAppUpdate() },
-                    onInstallUpdate = { installDownloadedUpdate() },
+                    updateState = AppUpdateUiState(
+                        installedVersion = installedAppVersion,
+                        installedVersionCode = installedAppVersionCode,
+                        latestRelease = latestReleaseInfo,
+                        isChecking = isCheckingForUpdates,
+                        isDownloading = isDownloadingUpdate,
+                        isInstalling = isInstallingUpdate,
+                        downloadProgress = downloadProgress,
+                        downloadedBytes = downloadedBytes,
+                        downloadTotalBytes = downloadTotalBytes,
+                        downloadedUpdateReady = downloadedUpdateApkPath?.let { File(it).isFile } == true,
+                        needsUnknownSourcePermission = needsUnknownSourcePermission,
+                        statusMessage = updateMessage,
+                    ),
+                    updateCallbacks = AppUpdateCallbacks(
+                        onCheckForUpdates = { checkForAppUpdates() },
+                        onDownloadUpdate = { downloadAppUpdate() },
+                        onCancelDownload = { cancelUpdateDownload() },
+                        onInstallUpdate = { installDownloadedUpdate() },
+                        onOpenUnknownSourcesSettings = { openUnknownAppSourcesSettings() },
+                    ),
                     onStartEditFolder = { editingFolder = it },
                     onDismissEditFolder = { editingFolder = null },
                     onApplyFolderCustomization = { k, c -> applyFolderCustomization(k, c) },
@@ -473,6 +544,9 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            needsUnknownSourcePermission = !packageManager.canRequestPackageInstalls()
+        }
         val prevHas = hasPermission
         val prevPartial = isPartialAccess
         val prevAll = hasAllFilesAccess
@@ -485,21 +559,30 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun checkForAppUpdates() {
-        if (isCheckingForUpdates || isDownloadingUpdate) return
+        if (isCheckingForUpdates || isDownloadingUpdate || isInstallingUpdate) return
         lifecycleScope.launch {
             isCheckingForUpdates = true
             updateMessage = null
             downloadedUpdateApkPath = null
+            downloadProgress = null
+            downloadedBytes = 0L
+            downloadTotalBytes = 0L
             try {
-                val release = GithubReleaseUpdater.fetchLatestRelease()
+                val release = GithubReleaseUpdater.fetchLatestRelease(
+                    installedVersionCode = installedAppVersionCode,
+                    installedVersionName = installedAppVersion,
+                )
                 latestReleaseInfo = release
-                updateMessage = when {
-                    GithubReleaseUpdater.isNewerVersion(release.tagName, installedAppVersion) ->
-                        "A new version is available to download."
-                    GithubReleaseUpdater.isNewerVersion(installedAppVersion, release.tagName) ->
-                        "This installed build is newer than the latest published GitHub release."
-                    else -> "You're using the latest published version."
+                updateMessage = release.statusReason ?: when (release.status) {
+                    UpdateStatus.UPDATE_AVAILABLE -> "A compatible update is ready to download."
+                    UpdateStatus.INSTALLED_NEWER -> "This installed build is newer than the latest published release."
+                    UpdateStatus.UP_TO_DATE -> "You're using the latest published version."
+                    UpdateStatus.NO_COMPATIBLE_APK -> "No compatible APK found in the latest release."
+                    UpdateStatus.CHECKSUM_MISSING -> "No trustworthy SHA-256 checksum found; download blocked."
+                    UpdateStatus.UNKNOWN -> "Could not reliably compare the release version."
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 latestReleaseInfo = null
                 updateMessage = error.message?.takeIf { it.isNotBlank() }
@@ -515,58 +598,136 @@ class MainActivity : FragmentActivity() {
             updateMessage = "Check for updates before downloading."
             return
         }
-        if (!GithubReleaseUpdater.isNewerVersion(release.tagName, installedAppVersion)) return
-        if (isDownloadingUpdate) return
+        if (!release.canDownload) {
+            updateMessage = release.statusReason ?: "This release cannot be downloaded safely."
+            return
+        }
+        if (isDownloadingUpdate || isInstallingUpdate) return
 
-        lifecycleScope.launch {
+        activeDownloadJob = lifecycleScope.launch {
             isDownloadingUpdate = true
-            updateMessage = "Downloading the APK and verifying its SHA-256 checksum…"
+            downloadedUpdateApkPath = null
+            downloadProgress = 0f
+            downloadedBytes = 0L
+            downloadTotalBytes = release.assetSize
+            updateMessage = "Downloading ${release.assetName ?: "APK"} over HTTPS…"
             try {
-                val apkFile = GithubReleaseUpdater.downloadAndVerify(this@MainActivity, release)
+                val apkFile = GithubReleaseUpdater.downloadAndVerify(
+                    context = this@MainActivity,
+                    release = release,
+                    onProgress = { done, total ->
+                        runOnUiThread {
+                            downloadedBytes = done
+                            downloadTotalBytes = total
+                            downloadProgress = if (total > 0L) (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+                        }
+                    },
+                )
+                val archiveCheck = GithubReleaseUpdater.inspectApkArchive(
+                    context = this@MainActivity,
+                    apkFile = apkFile,
+                    installedVersionCode = installedAppVersionCode,
+                )
+                if (!archiveCheck.isCompatible) {
+                    apkFile.delete()
+                    updateMessage = archiveCheck.error ?: "Downloaded APK failed package compatibility checks."
+                    return@launch
+                }
                 downloadedUpdateApkPath = apkFile.absolutePath
-                updateMessage = "APK downloaded and SHA-256 verified. Android installation approval is required."
-                installDownloadedUpdate()
+                downloadProgress = 1f
+                updateMessage = "APK downloaded, SHA-256 verified, and checked (${archiveCheck.archiveVersionName ?: release.tagName}, code ${archiveCheck.archiveVersionCode}). Tap Install Update to continue."
+            } catch (_: CancellationException) {
+                updateMessage = "Download cancelled."
             } catch (error: Exception) {
                 updateMessage = error.message?.takeIf { it.isNotBlank() }
                     ?: "The update could not be downloaded or verified."
             } finally {
                 isDownloadingUpdate = false
+                activeDownloadJob = null
+            }
+        }
+    }
+
+    private fun cancelUpdateDownload() {
+        activeDownloadJob?.cancel()
+        activeDownloadJob = null
+    }
+
+    private fun openUnknownAppSourcesSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching {
+                unknownSourcesLauncher.launch(
+                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                        .setData(Uri.parse("package:$packageName"))
+                )
+            }.onFailure {
+                updateMessage = "Could not open install permission settings: ${it.message ?: "Unknown error"}"
             }
         }
     }
 
     private fun installDownloadedUpdate() {
+        if (isInstallingUpdate || isDownloadingUpdate) return
+        val release = latestReleaseInfo
         val apkFile = downloadedUpdateApkPath?.let { File(it) }
-        if (apkFile == null || !apkFile.isFile) {
+        val expectedSha = release?.sha256
+        if (apkFile == null || !apkFile.isFile || expectedSha.isNullOrBlank()) {
             downloadedUpdateApkPath = null
-            updateMessage = "The downloaded update is no longer available. Please download it again."
+            updateMessage = "The verified update APK is no longer available. Please download it again."
             return
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
-            runCatching {
-                startActivity(
-                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
-                        .setData(Uri.parse("package:$packageName"))
-                )
-                updateMessage = "Allow installs from Smart File Manager in Android settings, return here, then tap Install Update."
-            }.onFailure {
-                updateMessage = "Android did not open the install permission settings: ${it.message ?: "Unknown error"}"
-            }
+            needsUnknownSourcePermission = true
+            updateMessage = "Allow Smart File Manager to install unknown apps, then return and tap Install Update."
+            openUnknownAppSourcesSettings()
             return
         }
+        needsUnknownSourcePermission = false
 
-        runCatching {
-            val apkUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apkFile)
-            val installerIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(apkUri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        lifecycleScope.launch {
+            isInstallingUpdate = true
+            updateMessage = "Re-verifying APK integrity before opening installer…"
+            val integrity = GithubReleaseUpdater.reverifyCachedApk(apkFile, expectedSha, release.assetSize)
+            if (integrity.isFailure) {
+                isInstallingUpdate = false
+                downloadedUpdateApkPath = null
+                apkFile.delete()
+                updateMessage = integrity.exceptionOrNull()?.message ?: "Cached APK failed integrity verification."
+                return@launch
             }
-            startActivity(installerIntent)
-            updateMessage = "Android's package installer is open. Review and confirm the update there."
-        }.onFailure {
-            updateMessage = it.message?.takeIf { message -> message.isNotBlank() }
-                ?: "Could not open Android's package installer."
+            val archiveCheck = GithubReleaseUpdater.inspectApkArchive(
+                context = this@MainActivity,
+                apkFile = apkFile,
+                installedVersionCode = installedAppVersionCode,
+            )
+            if (!archiveCheck.isCompatible) {
+                isInstallingUpdate = false
+                downloadedUpdateApkPath = null
+                apkFile.delete()
+                updateMessage = archiveCheck.error ?: "APK compatibility verification failed."
+                return@launch
+            }
+
+            val sessionResult = UpdateSessionInstaller.startInstallSession(this@MainActivity, apkFile)
+            if (sessionResult.isSuccess) {
+                updateMessage = "Opening Android's package installer… Android performs the final signature and compatibility check."
+            } else {
+                // Safe FileProvider content:// fallback if PackageInstaller session cannot be started
+                runCatching {
+                    val apkUri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", apkFile)
+                    val installerIntent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(apkUri, "application/vnd.android.package-archive")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(installerIntent)
+                    updateMessage = "Handed off to Android's package installer. Confirm installation there (no automatic result callback available via fallback)."
+                }.onFailure {
+                    updateMessage = it.message?.takeIf { m -> m.isNotBlank() }
+                        ?: "Could not open Android's package installer."
+                }
+                isInstallingUpdate = false
+            }
         }
     }
 

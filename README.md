@@ -2,7 +2,7 @@
 
 Offline-first Android file manager, **App Media Hub**, system **Media Picker**, and **Auto-Watermark** utility built with Kotlin & Jetpack Compose.
 
-> Current version: **v1.4.0** (`versionCode 4`) · Package: `com.alamin.smartmediapicker` · **No internet permission**
+> Current version: **v1.4.1** (`versionCode 5`) · Package: `com.alamin.smartmediapicker`
 
 ## Features
 
@@ -16,17 +16,20 @@ Offline-first Android file manager, **App Media Hub**, system **Media Picker**, 
 - **Temporary Trash (30-day auto-expiry):** Moves items safely to `.SmartFileManagerTrash` with restore support, countdown badges, manual permanent delete confirmation, and automatic cleanup of entries older than 30 days on app launch.
 - **Safe Folder (PIN + Fingerprint):** App-private vault protected by salted SHA-256 4–6 digit PIN and optional Android Biometric/Fingerprint unlock (`androidx.biometric:1.4.0`).
 - **Auto-Watermark & System Picker:** Works as an Android `GET_CONTENT` / `PICK` provider and direct sharer. When enabled, stamps a temporary copy (Text, Logo, or Both, 5 positions, 3 styles, size/opacity sliders, live preview) without modifying original files.
+- **Verified In-App Updates (`Settings → App Updates`):** Checks GitHub Releases over HTTPS, compares numeric `versionCode` (via `update-metadata.json` or release-notes marker, with numeric semver fallback), selects an ABI-compatible APK, verifies SHA-256 (GitHub asset `digest` or `.sha256` checksum asset), validates APK ZIP/native ABIs/package/signature compatibility, supports progress & cancellation, and installs via Android's `PackageInstaller` session (with `FileProvider` `content://` fallback).
 - **Google Files-style Settings:** Theme (`System / Light / Dark`), default start tab, file extensions toggle, WhatsApp `.Statuses` toggle, Trash confirmation, Large File threshold, permissions status, SAF folder manager, and app cache cleaner.
 
-## Privacy & Android Notes
+## Privacy & Release Signing
 
-- Requires **no `INTERNET` permission** — all indexing, hashing, watermarking, and vaulting run locally on device.
+- Network access (`INTERNET`) is used **only** when the user manually checks for updates or downloads an APK from GitHub Releases. No ads, analytics, or trackers.
 - On Android 11–16, `MANAGE_EXTERNAL_STORAGE` unlocks `Android/media/` and full file management, while `Android/data/` and `Android/obb/` remain restricted by Android Scoped Storage.
+- Release builds require your own signing credentials and **never** fall back to the debug key. See [RELEASING.md](RELEASING.md) for signing configuration, certificate verification, checksum format, and `update-metadata.json` schema.
 
-## Build
+## Build & Tests
 
 ```bash
 ./gradlew assembleDebug --console=plain
+./gradlew testDebugUnitTest --console=plain
 ```
 
-APK output: `app/build/outputs/apk/debug/app-debug.apk`
+Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,12 +22,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -64,16 +68,8 @@ fun SettingsScreen(
     hasMediaPermission: Boolean,
     trashCount: Int,
     safUris: Set<String>,
-    installedVersion: String,
-    latestRelease: GithubReleaseInfo?,
-    updateAvailable: Boolean,
-    isCheckingForUpdates: Boolean,
-    isDownloadingUpdate: Boolean,
-    downloadedUpdateReady: Boolean,
-    updateMessage: String?,
-    onCheckForUpdates: () -> Unit,
-    onDownloadUpdate: () -> Unit,
-    onInstallUpdate: () -> Unit,
+    updateState: AppUpdateUiState,
+    updateCallbacks: AppUpdateCallbacks,
     onBack: () -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onStartTabChange: (AppNavTab) -> Unit,
@@ -346,108 +342,13 @@ fun SettingsScreen(
 
             // App Updates
             item {
-                SettingsGroup("App Updates") {
-                    Text("Current version: v$installedVersion", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = onCheckForUpdates,
-                        enabled = !isCheckingForUpdates && !isDownloadingUpdate,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                    ) {
-                        if (isCheckingForUpdates) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = Color.White,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Checking GitHub Releases…", fontSize = 12.5.sp)
-                        } else {
-                            Text(
-                                if (latestRelease == null) "Check for updates from GitHub Releases" else "Check for Updates Again",
-                                fontSize = 12.5.sp,
-                            )
-                        }
-                    }
-
-                    if (latestRelease != null) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            "Latest version: ${latestRelease.tagName}",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.textPrimary,
-                        )
-                        Text(
-                            when {
-                                updateAvailable -> "A new update is available."
-                                GithubReleaseUpdater.isNewerVersion(installedVersion, latestRelease.tagName) ->
-                                    "This installed build is newer than the latest published release."
-                                else -> "You're using the latest published version."
-                            },
-                            fontSize = 11.5.sp,
-                            color = if (updateAvailable) colors.activeGreen else colors.textSecondary,
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            "What's New in ${latestRelease.tagName}",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.textPrimary,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            latestRelease.releaseNotes.ifBlank { "No release notes were added for this version." },
-                            fontSize = 11.5.sp,
-                            color = colors.textSecondary,
-                            lineHeight = 16.sp,
-                        )
-
-                        if (updateAvailable) {
-                            Spacer(Modifier.height(12.dp))
-                            Button(
-                                onClick = if (downloadedUpdateReady) onInstallUpdate else onDownloadUpdate,
-                                enabled = !isDownloadingUpdate,
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
-                            ) {
-                                if (isDownloadingUpdate) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(16.dp),
-                                        strokeWidth = 2.dp,
-                                        color = Color.White,
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Downloading and verifying APK…", fontSize = 12.5.sp)
-                                } else {
-                                    Text(
-                                        if (downloadedUpdateReady) "Install Update" else "Download & Install",
-                                        fontSize = 12.5.sp,
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (!updateMessage.isNullOrBlank()) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(updateMessage, fontSize = 11.5.sp, color = colors.textSecondary, lineHeight = 15.sp)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Internet is used only when you check for updates or download an APK. Android will ask you to approve installation.",
-                        fontSize = 11.sp,
-                        color = colors.textMuted,
-                        lineHeight = 15.sp,
-                    )
-                }
+                AppUpdatesSection(updateState = updateState, callbacks = updateCallbacks)
             }
 
             // About
             item {
                 SettingsGroup("About") {
-                    Text("Smart File Manager v$installedVersion", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                    Text("Smart File Manager v${updateState.installedVersion}", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                     Spacer(Modifier.height(2.dp))
                     Text("Offline-first • Internet access is used only for app updates • No ads or trackers. App Media, Safe Folder, 30-day Trash, Separate Folder/File Sorting, ZIP Tools & Auto-Watermark.", fontSize = 12.sp, color = colors.textSecondary, lineHeight = 17.sp)
                 }
@@ -470,6 +371,230 @@ fun SettingsScreen(
                 ) { Text("Reset PIN", color = Color.White) }
             },
             dismissButton = { TextButton(onClick = { confirmResetPin = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun AppUpdatesSection(
+    updateState: AppUpdateUiState,
+    callbacks: AppUpdateCallbacks,
+) {
+    val colors = AppTheme.colors
+    val latestRelease = updateState.latestRelease
+    val updateAvailable = updateState.updateAvailable
+    var expandReleaseNotes by remember(latestRelease?.tagName) { mutableStateOf(false) }
+
+    SettingsGroup("App Updates") {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "Installed: v${updateState.installedVersion} (code ${updateState.installedVersionCode})",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary,
+                )
+                Text(
+                    "Source: GitHub Releases (HTTPS)",
+                    fontSize = 11.sp,
+                    color = colors.textMuted,
+                )
+            }
+            if (latestRelease != null) {
+                val (badgeText, badgeBg, badgeFg) = when (latestRelease.status) {
+                    UpdateStatus.UPDATE_AVAILABLE -> Triple("Update Available", colors.activeGreenSoft, colors.activeGreen)
+                    UpdateStatus.UP_TO_DATE -> Triple("Up to Date", colors.primarySoft, colors.primarySoftText)
+                    UpdateStatus.INSTALLED_NEWER -> Triple("Newer Installed", colors.primarySoft, colors.primarySoftText)
+                    UpdateStatus.NO_COMPATIBLE_APK -> Triple("Incompatible", colors.warningBg, colors.warningText)
+                    UpdateStatus.CHECKSUM_MISSING -> Triple("No Checksum", colors.warningBg, colors.warningText)
+                    UpdateStatus.UNKNOWN -> Triple("Unknown", colors.surfaceMuted, colors.textSecondary)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(badgeBg)
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                ) {
+                    Text(badgeText, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = badgeFg)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Button(
+            onClick = callbacks.onCheckForUpdates,
+            enabled = !updateState.isChecking && !updateState.isDownloading && !updateState.isInstalling,
+            modifier = Modifier.fillMaxWidth().height(46.dp),
+            shape = RoundedCornerShape(10.dp),
+        ) {
+            if (updateState.isChecking) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                Spacer(Modifier.width(8.dp))
+                Text("Checking GitHub Releases…", fontSize = 12.5.sp)
+            } else {
+                Text(
+                    if (latestRelease == null) "Check for Updates" else "Check Again",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+
+        if (latestRelease != null) {
+            Spacer(Modifier.height(12.dp))
+            val codeInfo = latestRelease.versionCode?.let { " (code $it)" }.orEmpty()
+            Text(
+                "${latestRelease.releaseName} • ${latestRelease.tagName}$codeInfo",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary,
+            )
+            if (latestRelease.publishedAt.isNotBlank()) {
+                Text("Published: ${latestRelease.publishedAt}", fontSize = 11.sp, color = colors.textMuted)
+            }
+            if (!latestRelease.assetName.isNullOrBlank()) {
+                Spacer(Modifier.height(4.dp))
+                val abiTag = latestRelease.selectedAbi ?: "universal / unlabeled"
+                Text(
+                    "APK: ${latestRelease.assetName} (${formatFileSize(latestRelease.assetSize)}, ABI: $abiTag)",
+                    fontSize = 11.5.sp,
+                    color = colors.textSecondary,
+                )
+                Text(
+                    "Checksum: ${latestRelease.checksumSource.label}" +
+                        if (latestRelease.sha256 != null) " (${latestRelease.sha256.take(12)}…)" else "",
+                    fontSize = 11.5.sp,
+                    color = if (latestRelease.sha256 != null) colors.activeGreen else colors.danger,
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Text("What's New in ${latestRelease.tagName}", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+            Spacer(Modifier.height(4.dp))
+            val notesText = latestRelease.releaseNotes.ifBlank { "No release notes were added for this version." }
+            val isLongNotes = notesText.length > 400
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = if (expandReleaseNotes) 380.dp else 150.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.surfaceMuted)
+                    .border(1.dp, colors.border, RoundedCornerShape(10.dp))
+                    .verticalScroll(rememberScrollState())
+                    .padding(10.dp),
+            ) {
+                Text(text = notesText, fontSize = 11.5.sp, color = colors.textSecondary, lineHeight = 16.sp)
+            }
+            if (isLongNotes) {
+                TextButton(
+                    onClick = { expandReleaseNotes = !expandReleaseNotes },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                ) {
+                    Text(if (expandReleaseNotes) "Show Less" else "Show More", fontSize = 11.5.sp)
+                }
+            }
+
+            if (updateState.isDownloading) {
+                Spacer(Modifier.height(10.dp))
+                val progress = updateState.downloadProgress
+                if (progress != null) {
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)),
+                        color = colors.primary,
+                        trackColor = colors.surfaceMuted,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    val pct = (progress * 100).toInt().coerceIn(0, 100)
+                    Text(
+                        "Downloading: $pct% (${formatFileSize(updateState.downloadedBytes)} / ${formatFileSize(updateState.downloadTotalBytes)})",
+                        fontSize = 11.5.sp,
+                        color = colors.textSecondary,
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)),
+                        color = colors.primary,
+                        trackColor = colors.surfaceMuted,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = callbacks.onCancelDownload,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Text("Cancel Download", color = colors.danger, fontSize = 12.5.sp)
+                }
+            } else if (updateAvailable) {
+                Spacer(Modifier.height(10.dp))
+                if (updateState.downloadedUpdateReady) {
+                    if (updateState.needsUnknownSourcePermission) {
+                        OutlinedButton(
+                            onClick = callbacks.onOpenUnknownSourcesSettings,
+                            enabled = !updateState.isInstalling,
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
+                            Text("Allow Unknown App Installs", fontSize = 12.5.sp)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Button(
+                        onClick = callbacks.onInstallUpdate,
+                        enabled = !updateState.isInstalling,
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.activeGreen),
+                    ) {
+                        if (updateState.isInstalling) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Preparing Installer…", fontSize = 12.5.sp, color = Color.White)
+                        } else {
+                            Text("Install Update", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        }
+                    }
+                } else {
+                    Button(
+                        onClick = callbacks.onDownloadUpdate,
+                        enabled = latestRelease.canDownload && !updateState.isChecking,
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text("Download & Verify APK", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
+        val statusMsg = updateState.statusMessage
+        if (!statusMsg.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            val isErrorLike = statusMsg.contains("fail", ignoreCase = true) ||
+                statusMsg.contains("mismatch", ignoreCase = true) ||
+                statusMsg.contains("blocked", ignoreCase = true) ||
+                statusMsg.contains("incompatible", ignoreCase = true) ||
+                statusMsg.contains("could not", ignoreCase = true) ||
+                statusMsg.contains("error", ignoreCase = true) ||
+                statusMsg.contains("rate limit", ignoreCase = true)
+            Text(
+                statusMsg,
+                fontSize = 11.5.sp,
+                color = if (isErrorLike) colors.danger else colors.textSecondary,
+                lineHeight = 15.sp,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Internet is used only when you check for updates or download an APK. Android's package installer performs the final package and signature compatibility check.",
+            fontSize = 11.sp,
+            color = colors.textMuted,
+            lineHeight = 15.sp,
         )
     }
 }
