@@ -45,8 +45,8 @@ android {
         applicationId = "com.alamin.smartmediapicker"
         minSdk = 24
         targetSdk = 37
-        versionCode = 6
-        versionName = "1.5.0"
+        versionCode = 7
+        versionName = "1.6.0"
     }
 
     signingConfigs {
@@ -126,4 +126,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
+
+    // Tesseract (OCR engine) for image text recognition (Bangla + English).
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
 }

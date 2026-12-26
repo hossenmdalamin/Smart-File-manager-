@@ -10,6 +10,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Tesseract4Android is published through JitPack.
+        maven("https://jitpack.io")
     }
 }
 rootProject.name = "smart-media-picker"

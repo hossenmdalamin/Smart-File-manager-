@@ -63,6 +63,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +86,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -219,6 +221,35 @@ fun MediaPickerScreen(
     var onlyLargeFiles by remember { mutableStateOf(false) }
     var onlyStarred by remember { mutableStateOf(false) }
     var timelineViewEnabled by remember { mutableStateOf(false) }
+
+    // Image content (OCR) search: the OCR index is built on demand
+    // when a search query is active.
+    val contentSearch = remember { ImageContentSearch() }
+    val contentSearchScope = rememberCoroutineScope()
+    LaunchedEffect(allFiles) {
+        // Invalidate the OCR index when the file list changes.
+        contentSearch.reset()
+    }
+    LaunchedEffect(searchQuery, allFiles) {
+        if (searchQuery.isNotBlank() && !contentSearch.isIndexed()) {
+            val imageFiles = allFiles.filter { it.isImage }
+            if (imageFiles.isNotEmpty()) {
+                contentSearchScope.launch {
+                    try {
+                        contentSearch.ensureIndexed(imageFiles, context)
+                    } catch (e: Exception) {
+                        // OCR unavailable (e.g. Tesseract init failed); skip content suggestions.
+                    }
+                }
+            }
+        }
+    }
+    val contentMatchedPhotos = if (searchQuery.isNotBlank()) {
+        val tokens = searchTokens(searchQuery)
+        contentSearch.findByTokens(tokens)
+    } else {
+        emptyList()
+    }
 
     var selectedAppGroup by remember { mutableStateOf<AppMediaGroup?>(null) }
     var selectedFlatFolder by remember { mutableStateOf<FolderEntry?>(null) }
@@ -735,6 +766,31 @@ fun MediaPickerScreen(
                         )
                     }
                     else -> {
+                        if (!request.isPickerMode && contentMatchedPhotos.isNotEmpty()) {
+                            Column {
+                                Text(
+                                    text = "Photos matching \"${searchQuery}\"",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.textSecondary,
+                                    modifier = Modifier.padding(start = 14.dp, top = 8.dp),
+                                )
+                                FileCollectionContent(
+                                    files = contentMatchedPhotos,
+                                    layoutMode = fileLayoutMode,
+                                    selectedKeys = selectedKeys,
+                                    watermarkEnabled = watermarkConfig.enabled,
+                                    starredPaths = starredPaths,
+                                    colorLabels = colorLabels,
+                                    showExtensions = showFileExtensions,
+                                    bottomPaddingDp = if (selectedFiles.isNotEmpty()) 96 else 16,
+                                    onFileClick = ::handleFileClick,
+                                    onFileLongClick = { if (allowMultiSelect) toggleSelection(it) else previewFile = it },
+                                    onToggleCheck = ::toggleSelection,
+                                    onShowDetails = { previewFile = it },
+                                )
+                            }
+                        }
                         if (timelineViewEnabled) {
                             TimelineFileCollectionContent(
                                 files = sortedFilteredFiles,
