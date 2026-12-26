@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
@@ -63,6 +64,16 @@ fun SettingsScreen(
     hasMediaPermission: Boolean,
     trashCount: Int,
     safUris: Set<String>,
+    installedVersion: String,
+    latestRelease: GithubReleaseInfo?,
+    updateAvailable: Boolean,
+    isCheckingForUpdates: Boolean,
+    isDownloadingUpdate: Boolean,
+    downloadedUpdateReady: Boolean,
+    updateMessage: String?,
+    onCheckForUpdates: () -> Unit,
+    onDownloadUpdate: () -> Unit,
+    onInstallUpdate: () -> Unit,
     onBack: () -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onStartTabChange: (AppNavTab) -> Unit,
@@ -333,12 +344,107 @@ fun SettingsScreen(
                 }
             }
 
+            // App Updates
+            item {
+                SettingsGroup("App Updates") {
+                    Text("Current version: v$installedVersion", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = onCheckForUpdates,
+                        enabled = !isCheckingForUpdates && !isDownloadingUpdate,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        if (isCheckingForUpdates) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.White,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Checking GitHub Releases…", fontSize = 12.5.sp)
+                        } else {
+                            Text(
+                                if (latestRelease == null) "Check for updates from GitHub Releases" else "Check for Updates Again",
+                                fontSize = 12.5.sp,
+                            )
+                        }
+                    }
+
+                    if (latestRelease != null) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "Latest version: ${latestRelease.tagName}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary,
+                        )
+                        Text(
+                            if (updateAvailable) "A new update is available." else "You're using the latest version.",
+                            fontSize = 11.5.sp,
+                            color = if (updateAvailable) colors.activeGreen else colors.textSecondary,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "What's New in ${latestRelease.tagName}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            latestRelease.releaseNotes.ifBlank { "No release notes were added for this version." },
+                            fontSize = 11.5.sp,
+                            color = colors.textSecondary,
+                            lineHeight = 16.sp,
+                        )
+
+                        if (updateAvailable) {
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = if (downloadedUpdateReady) onInstallUpdate else onDownloadUpdate,
+                                enabled = !isDownloadingUpdate,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                            ) {
+                                if (isDownloadingUpdate) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = Color.White,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Downloading and verifying APK…", fontSize = 12.5.sp)
+                                } else {
+                                    Text(
+                                        if (downloadedUpdateReady) "Install Update" else "Download & Install",
+                                        fontSize = 12.5.sp,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (!updateMessage.isNullOrBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(updateMessage, fontSize = 11.5.sp, color = colors.textSecondary, lineHeight = 15.sp)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Internet is used only when you check for updates or download an APK. Android will ask you to approve installation.",
+                        fontSize = 11.sp,
+                        color = colors.textMuted,
+                        lineHeight = 15.sp,
+                    )
+                }
+            }
+
             // About
             item {
                 SettingsGroup("About") {
-                    Text("Smart File Manager v1.4.0", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+                    Text("Smart File Manager v$installedVersion", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                     Spacer(Modifier.height(2.dp))
-                    Text("100% offline • No internet permission • No ads or trackers. App Media, Safe Folder, 30-day Trash, Separate Folder/File Sorting, ZIP Tools & Auto-Watermark.", fontSize = 12.sp, color = colors.textSecondary, lineHeight = 17.sp)
+                    Text("Offline-first • Internet access is used only for app updates • No ads or trackers. App Media, Safe Folder, 30-day Trash, Separate Folder/File Sorting, ZIP Tools & Auto-Watermark.", fontSize = 12.sp, color = colors.textSecondary, lineHeight = 17.sp)
                 }
             }
         }
