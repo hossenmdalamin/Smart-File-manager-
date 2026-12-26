@@ -66,6 +66,14 @@ class MainActivity : FragmentActivity() {
     private var watermarkConfig by mutableStateOf(WatermarkConfig())
     private var processingMessage by mutableStateOf<String?>(null)
     private var statusError by mutableStateOf<String?>(null)
+
+    private var installedAppVersion by mutableStateOf("1.4.1")
+    private var latestReleaseInfo by mutableStateOf<GithubReleaseInfo?>(null)
+    private var isCheckingForUpdates by mutableStateOf(false)
+    private var isDownloadingUpdate by mutableStateOf(false)
+    private var updateMessage by mutableStateOf<String?>(null)
+    private var downloadedUpdateApkPath by mutableStateOf<String?>(null)
+
     private lateinit var pickerRequest: PickerRequest
 
     private val permissionLauncher = registerForActivityResult(
@@ -154,6 +162,9 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         pickerRequest = parsePickerRequest(intent)
         loadAllPreferences()
+        installedAppVersion = runCatching {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: installedAppVersion
+        }.getOrDefault(installedAppVersion)
         updatePermissionState()
 
         // Auto-purge items inside our Trash bin that expired (>30 days old)
@@ -224,6 +235,18 @@ class MainActivity : FragmentActivity() {
                     processingMessage = processingMessage,
                     statusError = statusError,
                     editingFolder = editingFolder,
+                    installedVersion = installedAppVersion,
+                    latestReleaseInfo = latestReleaseInfo,
+                    updateAvailable = latestReleaseInfo?.let {
+                        GithubReleaseUpdater.isNewerVersion(it.tagName, installedAppVersion)
+                    } == true,
+                    isCheckingForUpdates = isCheckingForUpdates,
+                    isDownloadingUpdate = isDownloadingUpdate,
+                    downloadedUpdateReady = downloadedUpdateApkPath?.let { File(it).isFile } == true,
+                    updateMessage = updateMessage,
+                    onCheckForUpdates = { checkForAppUpdates() },
+                    onDownloadUpdate = { downloadAppUpdate() },
+                    onInstallUpdate = { installDownloadedUpdate() },
                     onStartEditFolder = { editingFolder = it },
                     onDismissEditFolder = { editingFolder = null },
                     onApplyFolderCustomization = { k, c -> applyFolderCustomization(k, c) },
@@ -458,6 +481,90 @@ class MainActivity : FragmentActivity() {
             (!prevHas || prevPartial != isPartialAccess || prevAll != hasAllFilesAccess || allFiles.isEmpty())
         ) {
             reloadAll()
+        }
+    }
+
+    private fun checkForAppUpdates() {
+        if (isCheckingForUpdates || isDownloadingUpdate) return
+        lifecycleScope.launch {
+            isCheckingForUpdates = true
+            updateMessage = null
+            downloadedUpdateApkPath = null
+            try {
+                val release = GithubReleaseUpdater.fetchLatestRelease()
+                latestReleaseInfo = release
+                updateMessage = if (GithubReleaseUpdater.isNewerVersion(release.tagName, installedAppVersion)) {
+                    "A new version is available to download."
+                } else {
+                    "You're already using the latest version."
+                }
+            } catch (error: Exception) {
+                latestReleaseInfo = null
+                updateMessage = error.message?.takeIf { it.isNotBlank() }
+                    ?: "Could not check GitHub Releases. Please try again."
+            } finally {
+                isCheckingForUpdates = false
+            }
+        }
+    }
+
+    private fun downloadAppUpdate() {
+        val release = latestReleaseInfo ?: run {
+            updateMessage = "Check for updates before downloading."
+            return
+        }
+        if (!GithubReleaseUpdater.isNewerVersion(release.tagName, installedAppVersion)) return
+        if (isDownloadingUpdate) return
+
+        lifecycleScope.launch {
+            isDownloadingUpdate = true
+            updateMessage = "Downloading the APK and verifying its SHA-256 checksum…"
+            try {
+                val apkFile = GithubReleaseUpdater.downloadAndVerify(this@MainActivity, release)
+                downloadedUpdateApkPath = apkFile.absolutePath
+                updateMessage = "APK downloaded and SHA-256 verified. Android installation approval is required."
+                installDownloadedUpdate()
+            } catch (error: Exception) {
+                updateMessage = error.message?.takeIf { it.isNotBlank() }
+                    ?: "The update could not be downloaded or verified."
+            } finally {
+                isDownloadingUpdate = false
+            }
+        }
+    }
+
+    private fun installDownloadedUpdate() {
+        val apkFile = downloadedUpdateApkPath?.let(::File)
+        if (apkFile == null || !apkFile.isFile) {
+            downloadedUpdateApkPath = null
+            updateMessage = "The downloaded update is no longer available. Please download it again."
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            runCatching {
+                startActivity(
+                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                        .setData(Uri.parse("package:$packageName"))
+                )
+                updateMessage = "Allow installs from Smart File Manager in Android settings, return here, then tap Install Update."
+            }.onFailure {
+                updateMessage = "Android did not open the install permission settings: ${it.message ?: "Unknown error"}"
+            }
+            return
+        }
+
+        runCatching {
+            val apkUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apkFile)
+            val installerIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(installerIntent)
+            updateMessage = "Android's package installer is open. Review and confirm the update there."
+        }.onFailure {
+            updateMessage = it.message?.takeIf { message -> message.isNotBlank() }
+                ?: "Could not open Android's package installer."
         }
     }
 
