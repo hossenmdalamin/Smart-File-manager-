@@ -380,7 +380,12 @@ fun SettingsScreen(
                             color = colors.textPrimary,
                         )
                         Text(
-                            if (updateAvailable) "A new update is available." else "You're using the latest version.",
+                            when {
+                                updateAvailable -> "A new update is available."
+                                GithubReleaseUpdater.isNewerVersion(installedVersion, latestRelease.tagName) ->
+                                    "This installed build is newer than the latest published release."
+                                else -> "You're using the latest published version."
+                            },
                             fontSize = 11.5.sp,
                             color = if (updateAvailable) colors.activeGreen else colors.textSecondary,
                         )
