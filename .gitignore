@@ -14,3 +14,4 @@ build/
 *.pepk
 keystore.properties
 signing.properties
+release-assets/
