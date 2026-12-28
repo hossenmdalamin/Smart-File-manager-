@@ -607,7 +607,7 @@ fun SharedFileGridTile(
             Image(
                 bitmap = thumb!!.asImageBitmap(),
                 contentDescription = item.name,
-                contentScale = ContentScale.Crop,
+                contentScale = if (item.isImage) ContentScale.Fit else ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
         } else if (!item.isMedia) {
