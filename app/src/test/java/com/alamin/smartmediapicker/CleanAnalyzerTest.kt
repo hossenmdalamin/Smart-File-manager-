@@ -86,6 +86,20 @@ class CleanAnalyzerTest {
     }
 
     @Test
+    fun findDuplicateGroups_fullHashRejectsFilesWithMatchingSamples() = runBlocking {
+        val originalBytes = ByteArray(100_000) { (it % 251).toByte() }
+        val changedBytes = originalBytes.copyOf().apply { this[20_000] = (this[20_000] + 1).toByte() }
+        val original = tempFolder.newFile("sample-original.bin").apply { writeBytes(originalBytes) }
+        val changed = tempFolder.newFile("sample-changed.bin").apply { writeBytes(changedBytes) }
+        val files = listOf(
+            entry("sample-original.bin", absolutePath = original.absolutePath, sizeBytes = original.length(), category = FileCategory.OTHER),
+            entry("sample-changed.bin", absolutePath = changed.absolutePath, sizeBytes = changed.length(), category = FileCategory.OTHER),
+        )
+
+        assertTrue(CleanAnalyzer.findDuplicateGroups(files).isEmpty())
+    }
+
+    @Test
     fun findLargeFiles_filtersAndSortsDescending() {
         val files = listOf(
             entry("small.mp4", sizeBytes = 5L * 1024 * 1024, category = FileCategory.VIDEOS, mimeType = "video/mp4"),
@@ -94,6 +108,31 @@ class CleanAnalyzerTest {
         )
         val large = CleanAnalyzer.findLargeFiles(files, minMb = 20)
         assertEquals(listOf("big.mp4", "mid.mp4"), large.map { it.name })
+    }
+
+    @Test
+    fun findQuickFindings_handlesLargeLibrary_andKeepsSuggestionOrdering() = runBlocking {
+        val now = 1_766_000_000L
+        val files = (0 until 12_000).map { index ->
+            entry(
+                name = if (index % 2 == 0) "Screenshot_$index.jpg" else "photo_$index.jpg",
+                absolutePath = "/storage/emulated/0/Pictures/perf/photo_$index.jpg",
+                sizeBytes = if (index % 4 == 0) 25L * 1024 * 1024 else 5L * 1024 * 1024,
+                dateModifiedSec = now - 45L * 86_400L + index,
+            )
+        }
+
+        val findings = CleanAnalyzer.findQuickFindings(
+            files = files,
+            largeThresholdMb = 20,
+            screenshotAgeDays = 30,
+            nowSec = now,
+        )
+
+        assertEquals(3_000, findings.largeFiles.size)
+        assertEquals(6_000, findings.oldScreenshots.size)
+        assertTrue(findings.largeFiles.zipWithNext().all { (a, b) -> a.sizeBytes >= b.sizeBytes })
+        assertTrue(findings.oldScreenshots.zipWithNext().all { (a, b) -> a.dateModifiedSec <= b.dateModifiedSec })
     }
 
     @Test

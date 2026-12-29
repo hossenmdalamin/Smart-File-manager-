@@ -45,8 +45,8 @@ android {
         applicationId = "com.alamin.smartmediapicker"
         minSdk = 24
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.6.1"
+        versionCode = 9
+        versionName = "1.6.2"
     }
 
     // Produce one APK per supported ABI plus a universal fallback APK.

@@ -11,6 +11,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
+import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.Calendar
 import java.util.Locale
@@ -89,6 +90,13 @@ data class CleanCallbacks(
 data class TimelineSection(
     val label: String,
     val items: List<FileEntry>,
+)
+
+internal data class CleanQuickFindings(
+    val largeFiles: List<FileEntry>,
+    val oldScreenshots: List<FileEntry>,
+    val sentMedia: List<FileEntry>,
+    val oldApks: List<FileEntry>,
 )
 
 object CleanAnalyzer {
@@ -216,7 +224,41 @@ object CleanAnalyzer {
     fun findOldApks(files: List<FileEntry>): List<FileEntry> =
         files.filter { it.category == FileCategory.APKS }.sortedByDescending { it.sizeBytes }
 
-    /** Groups identical files by size first, then verifies byte equality using SHA-256. */
+    /** Builds Smart Clean's four metadata-only suggestion lists on a CPU dispatcher in one pass. */
+    internal suspend fun findQuickFindings(
+        files: List<FileEntry>,
+        largeThresholdMb: Int,
+        screenshotAgeDays: Int,
+        nowSec: Long = System.currentTimeMillis() / 1000L,
+    ): CleanQuickFindings = withContext(Dispatchers.Default) {
+        val largeThreshold = largeThresholdMb.coerceAtLeast(1) * 1024L * 1024L
+        val screenshotCutoff = nowSec - screenshotAgeDays.coerceAtLeast(1) * 86_400L
+        val large = ArrayList<FileEntry>()
+        val screenshots = ArrayList<FileEntry>()
+        val sent = ArrayList<FileEntry>()
+        val apks = ArrayList<FileEntry>()
+
+        for (file in files) {
+            if (file.sizeBytes >= largeThreshold) large += file
+            if (file.isImage && file.dateModifiedSec in 1L..screenshotCutoff &&
+                (file.relativePath.contains("screenshot", ignoreCase = true) ||
+                    file.name.contains("screenshot", ignoreCase = true))
+            ) {
+                screenshots += file
+            }
+            if (file.isSentOrForwarded) sent += file
+            if (file.category == FileCategory.APKS) apks += file
+        }
+
+        CleanQuickFindings(
+            largeFiles = large.sortedByDescending { it.sizeBytes },
+            oldScreenshots = screenshots.sortedBy { it.dateModifiedSec },
+            sentMedia = sent.sortedByDescending { it.sizeBytes },
+            oldApks = apks.sortedByDescending { it.sizeBytes },
+        )
+    }
+
+    /** Samples same-size candidates cheaply, then confirms possible duplicates with full SHA-256. */
     suspend fun findDuplicateGroups(
         files: List<FileEntry>,
         minSizeBytes: Long = 1024L,
@@ -228,16 +270,30 @@ object CleanAnalyzer {
             bySize.getOrPut(file.sizeBytes) { mutableListOf() }.add(file)
         }
         val candidateLists = bySize.values.filter { it.size >= 2 }.sortedByDescending { it.first().sizeBytes }
-        val byHash = LinkedHashMap<String, MutableList<FileEntry>>()
-        var hashedCount = 0
+        val byFingerprint = LinkedHashMap<String, MutableList<FileEntry>>()
+        var sampledCount = 0
 
         for (sameSizeList in candidateLists) {
             for (file in sameSizeList) {
                 coroutineContext.ensureActive()
-                if (hashedCount >= maxHashCandidates) break
+                if (sampledCount >= maxHashCandidates) break
                 val f = File(file.absolutePath)
                 if (!f.isFile || !f.canRead()) continue
-                val hash = sha256OfFile(f) ?: continue
+                val fingerprint = quickFingerprintOfFile(f) ?: continue
+                sampledCount++
+                byFingerprint.getOrPut("${file.sizeBytes}:$fingerprint") { mutableListOf() }.add(file)
+            }
+            if (sampledCount >= maxHashCandidates) break
+        }
+
+        val byHash = LinkedHashMap<String, MutableList<FileEntry>>()
+        var hashedCount = 0
+        for (possibleDuplicates in byFingerprint.values) {
+            if (possibleDuplicates.size < 2) continue
+            for (file in possibleDuplicates) {
+                coroutineContext.ensureActive()
+                if (hashedCount >= maxHashCandidates) break
+                val hash = sha256OfFile(File(file.absolutePath)) ?: continue
                 hashedCount++
                 byHash.getOrPut(hash) { mutableListOf() }.add(file)
             }
@@ -268,45 +324,53 @@ object CleanAnalyzer {
 
         for (file in candidates) {
             coroutineContext.ensureActive()
-            val sample = runCatching {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                val absFile = File(file.absolutePath)
-                val dims: Pair<Int, Int>
-                if (absFile.isFile && absFile.canRead()) {
-                    BitmapFactory.decodeFile(absFile.absolutePath, bounds)
-                    dims = bounds.outWidth to bounds.outHeight
-                } else {
-                    context.contentResolver.openInputStream(file.uri)?.use {
-                        BitmapFactory.decodeStream(it, null, bounds)
+            val sample = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    val absFile = File(file.absolutePath)
+                    val dims: Pair<Int, Int>
+                    if (absFile.isFile && absFile.canRead()) {
+                        BitmapFactory.decodeFile(absFile.absolutePath, bounds)
+                        dims = bounds.outWidth to bounds.outHeight
+                    } else {
+                        context.contentResolver.openInputStream(file.uri)?.use {
+                            BitmapFactory.decodeStream(it, null, bounds)
+                        }
+                        dims = bounds.outWidth to bounds.outHeight
                     }
-                    dims = bounds.outWidth to bounds.outHeight
-                }
-                val thumb: Bitmap? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    context.contentResolver.loadThumbnail(file.uri, Size(160, 160), null)
-                } else {
-                    val opts = BitmapFactory.Options().apply {
-                        inSampleSize = maxOf(1, maxOf(dims.first, dims.second) / 160)
+                    val thumb: Bitmap? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        context.contentResolver.loadThumbnail(file.uri, Size(160, 160), null)
+                    } else {
+                        val opts = BitmapFactory.Options().apply {
+                            inSampleSize = maxOf(1, maxOf(dims.first, dims.second) / 160)
+                        }
+                        context.contentResolver.openInputStream(file.uri)?.use {
+                            BitmapFactory.decodeStream(it, null, opts)
+                        }
                     }
-                    context.contentResolver.openInputStream(file.uri)?.use {
-                        BitmapFactory.decodeStream(it, null, opts)
-                    }
-                }
-                dims to thumb
-            }.getOrNull() ?: continue
+                    dims to thumb
+                }.getOrNull()
+            } ?: continue
 
             val (w, h) = sample.first
             val bmp = sample.second ?: continue
             val isLowRes = (w in 1..319) || (h in 1..319)
-            val scaled = if (bmp.width > 128 || bmp.height > 128) {
-                Bitmap.createScaledBitmap(bmp, 128, 128, true)
-            } else bmp
-            val sw = scaled.width
-            val sh = scaled.height
-            val pixels = IntArray(sw * sh)
-            scaled.getPixels(pixels, 0, sw, 0, 0, sw, sh)
-            if (scaled !== bmp) scaled.recycle()
-
-            val variance = computeLaplacianVariance(pixels, sw, sh)
+            val variance = try {
+                val scaled = if (bmp.width > 128 || bmp.height > 128) {
+                    Bitmap.createScaledBitmap(bmp, 128, 128, true)
+                } else bmp
+                try {
+                    val sw = scaled.width
+                    val sh = scaled.height
+                    val pixels = IntArray(sw * sh)
+                    scaled.getPixels(pixels, 0, sw, 0, 0, sw, sh)
+                    computeLaplacianVariance(pixels, sw, sh)
+                } finally {
+                    if (scaled !== bmp) scaled.recycle()
+                }
+            } finally {
+                bmp.recycle()
+            }
             if (isLowRes || variance < blurVarianceThreshold) {
                 val reason = if (isLowRes && variance < blurVarianceThreshold) {
                     "Low-res (${w}×${h}) & Blurry"
@@ -379,10 +443,7 @@ object CleanAnalyzer {
         onStatus: (String) -> Unit,
     ): CleanScanResult {
         onStatus("Scanning large files, screenshots, sent media & APKs…")
-        val large = findLargeFiles(files, largeThresholdMb)
-        val shots = findOldScreenshots(files, screenshotAgeDays)
-        val sent = findSentMedia(files)
-        val apks = findOldApks(files)
+        val quick = findQuickFindings(files, largeThresholdMb, screenshotAgeDays)
 
         onStatus("Checking duplicate files (SHA-256)…")
         val dups = findDuplicateGroups(files)
@@ -399,12 +460,12 @@ object CleanAnalyzer {
 
         return CleanScanResult(
             duplicateGroups = dups,
-            largeFiles = large,
-            oldScreenshots = shots,
-            sentMedia = sent,
+            largeFiles = quick.largeFiles,
+            oldScreenshots = quick.oldScreenshots,
+            sentMedia = quick.sentMedia,
             blurryPhotos = blurry,
             emptyFolders = empties,
-            oldApks = apks,
+            oldApks = quick.oldApks,
             scannedAtMs = System.currentTimeMillis(),
         )
     }
@@ -417,6 +478,30 @@ object CleanAnalyzer {
             while (read != -1) {
                 digest.update(buf, 0, read)
                 read = input.read(buf)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }.getOrNull()
+
+    /** Reads at most three 4 KiB regions; full SHA-256 remains authoritative. */
+    private fun quickFingerprintOfFile(file: File): String? = runCatching {
+        val length = file.length()
+        val sampleSize = 4 * 1024
+        val lastStart = (length - sampleSize).coerceAtLeast(0L)
+        val middleStart = ((length - sampleSize).coerceAtLeast(0L) / 2L)
+        val positions = linkedSetOf(0L, middleStart, lastStart)
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(sampleSize)
+        RandomAccessFile(file, "r").use { input ->
+            for (position in positions) {
+                input.seek(position)
+                var remaining = minOf(sampleSize.toLong(), (length - position).coerceAtLeast(0L)).toInt()
+                while (remaining > 0) {
+                    val read = input.read(buffer, 0, minOf(buffer.size, remaining))
+                    if (read <= 0) break
+                    digest.update(buffer, 0, read)
+                    remaining -= read
+                }
             }
         }
         digest.digest().joinToString("") { "%02x".format(it) }

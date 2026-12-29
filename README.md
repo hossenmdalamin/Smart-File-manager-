@@ -2,7 +2,7 @@
 
 Offline-first Android file manager, **App Media Hub**, system **Media Picker**, and **Auto-Watermark** utility built with Kotlin & Jetpack Compose.
 
-> Current version: **v1.5.0** (`versionCode 6`) · Package: `com.alamin.smartmediapicker`
+> Current version: **v1.6.2** (`versionCode 9`) · Package: `com.alamin.smartmediapicker`
 
 ## Features
 

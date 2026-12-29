@@ -63,7 +63,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,8 +85,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -224,31 +225,33 @@ fun MediaPickerScreen(
 
     // Image content (OCR) search: the OCR index is built on demand
     // when a search query is active.
-    val contentSearch = remember { ImageContentSearch() }
-    val contentSearchScope = rememberCoroutineScope()
-    LaunchedEffect(allFiles) {
-        // Invalidate the OCR index when the file list changes.
-        contentSearch.reset()
-    }
-    LaunchedEffect(searchQuery, allFiles) {
-        if (searchQuery.isNotBlank() && !contentSearch.isIndexed()) {
-            val imageFiles = allFiles.filter { it.isImage }
-            if (imageFiles.isNotEmpty()) {
-                contentSearchScope.launch {
-                    try {
-                        contentSearch.ensureIndexed(imageFiles, context)
-                    } catch (e: Exception) {
-                        // OCR unavailable (e.g. Tesseract init failed); skip content suggestions.
-                    }
+    val contentSearch = remember(allFiles) { ImageContentSearch() }
+    var contentMatchedPhotos by remember { mutableStateOf<List<FileEntry>>(emptyList()) }
+    var contentSearchLoading by remember { mutableStateOf(false) }
+    LaunchedEffect(allFiles, contentSearch) {
+        snapshotFlow { searchQuery }.collectLatest { query ->
+            delay(300L)
+            if (query.isBlank()) {
+                contentMatchedPhotos = emptyList()
+                contentSearchLoading = false
+                return@collectLatest
+            }
+            val tokens = searchTokens(query)
+            contentSearchLoading = true
+            try {
+                contentSearch.ensureIndexed(allFiles, context)
+                contentMatchedPhotos = withContext(Dispatchers.Default) {
+                    contentSearch.findByTokens(tokens)
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // OCR unavailable (e.g. Tesseract init failed); skip content suggestions.
+                contentMatchedPhotos = emptyList()
+            } finally {
+                contentSearchLoading = false
             }
         }
-    }
-    val contentMatchedPhotos = if (searchQuery.isNotBlank()) {
-        val tokens = searchTokens(searchQuery)
-        contentSearch.findByTokens(tokens)
-    } else {
-        emptyList()
     }
 
     var selectedAppGroup by remember { mutableStateOf<AppMediaGroup?>(null) }
@@ -279,16 +282,34 @@ fun MediaPickerScreen(
     var selectedKeys by remember { mutableStateOf<List<String>>(emptyList()) }
     val allowMultiSelect = !request.isPickerMode || request.allowMultiple
 
-    val fileByKey = remember(allFiles, fsListing.files, appMediaGroups) {
-        val map = LinkedHashMap<String, FileEntry>(allFiles.size + fsListing.files.size + 32)
-        for (f in allFiles) map[f.key] = f
-        for (f in fsListing.files) map[f.key] = f
-        for (g in appMediaGroups) {
-            for (f in g.files) map.putIfAbsent(f.key, f)
+    val selectedFiles = remember(selectedKeys, allFiles, fsListing.files, appMediaGroups) {
+        if (selectedKeys.isEmpty()) {
+            emptyList()
+        } else {
+            val wanted = selectedKeys.toHashSet()
+            val selectedByKey = HashMap<String, FileEntry>(wanted.size)
+            fun consider(file: FileEntry) {
+                if (file.key in wanted) selectedByKey.putIfAbsent(file.key, file)
+            }
+            for (file in allFiles) {
+                consider(file)
+                if (selectedByKey.size == wanted.size) break
+            }
+            for (file in fsListing.files) {
+                if (file.key in wanted) selectedByKey[file.key] = file
+            }
+            if (selectedByKey.size < wanted.size) {
+                for (group in appMediaGroups) {
+                    for (file in group.files) {
+                        consider(file)
+                        if (selectedByKey.size == wanted.size) break
+                    }
+                    if (selectedByKey.size == wanted.size) break
+                }
+            }
+            selectedKeys.mapNotNull { selectedByKey[it] }
         }
-        map
     }
-    val selectedFiles = remember(selectedKeys, fileByKey) { selectedKeys.mapNotNull { fileByKey[it] } }
     val samplePhoto = remember(allFiles) { allFiles.firstOrNull { it.isImage } }
 
     // Keep selectedAppGroup synced after refresh
@@ -351,19 +372,29 @@ fun MediaPickerScreen(
         }
     }
 
-    val fsSortedSubFolders = remember(fsListing.subFolders, searchQuery, folderSortOrder) {
-        val tokens = searchQuery.trim().lowercase(Locale.ROOT).split(' ').filter { it.isNotEmpty() }
-        val filtered = if (tokens.isEmpty()) fsListing.subFolders else fsListing.subFolders.filter { f ->
-            val hay = "${f.name.lowercase(Locale.ROOT)} ${f.relativePath.lowercase(Locale.ROOT)}"
-            tokens.all { hay.contains(it) }
+    var fsSortedSubFolders by remember { mutableStateOf<List<FolderEntry>>(emptyList()) }
+    LaunchedEffect(fsListing.subFolders, searchQuery, folderSortOrder) {
+        if (searchQuery.isNotBlank()) delay(70L)
+        fsSortedSubFolders = withContext(Dispatchers.Default) {
+            val tokens = searchQuery.trim().lowercase(Locale.ROOT).split(' ').filter { it.isNotEmpty() }
+            val filtered = if (tokens.isEmpty()) fsListing.subFolders else fsListing.subFolders.filter { folder ->
+                val hay = "${folder.name.lowercase(Locale.ROOT)} ${folder.relativePath.lowercase(Locale.ROOT)}"
+                tokens.all { hay.contains(it) }
+            }
+            MediaRepository.sortFolders(filtered, folderSortOrder)
         }
-        MediaRepository.sortFolders(filtered, folderSortOrder)
     }
 
-    val fsSortedFiles = remember(fsListing.files, searchQuery, fileSortOrder) {
-        val tokens = searchQuery.trim().lowercase(Locale.ROOT).split(' ').filter { it.isNotEmpty() }
-        val filtered = if (tokens.isEmpty()) fsListing.files else fsListing.files.filter { f -> tokens.all { f.searchIndex.contains(it) } }
-        MediaRepository.sortFiles(filtered, fileSortOrder)
+    var fsSortedFiles by remember { mutableStateOf<List<FileEntry>>(emptyList()) }
+    LaunchedEffect(fsListing.files, searchQuery, fileSortOrder) {
+        if (searchQuery.isNotBlank()) delay(70L)
+        fsSortedFiles = withContext(Dispatchers.Default) {
+            val tokens = searchQuery.trim().lowercase(Locale.ROOT).split(' ').filter { it.isNotEmpty() }
+            val filtered = if (tokens.isEmpty()) fsListing.files else fsListing.files.filter { file ->
+                tokens.all { file.searchIndex.contains(it) }
+            }
+            MediaRepository.sortFiles(filtered, fileSortOrder)
+        }
     }
 
     val pinnedFoldersList = remember(allFolders, pinnedPaths) {
@@ -766,6 +797,14 @@ fun MediaPickerScreen(
                         )
                     }
                     else -> {
+                        if (!request.isPickerMode && contentSearchLoading) {
+                            Text(
+                                text = "Searching photos for text…",
+                                fontSize = 12.sp,
+                                color = colors.textSecondary,
+                                modifier = Modifier.padding(start = 14.dp, top = 8.dp),
+                            )
+                        }
                         if (!request.isPickerMode && contentMatchedPhotos.isNotEmpty()) {
                             Column {
                                 Text(
@@ -1311,17 +1350,20 @@ private fun FileCollectionContent(
     onShowDetails: (FileEntry) -> Unit,
 ) {
     if (files.isEmpty()) { EmptyState("No files found", "Try another filter or grant All Files Access"); return }
+    val selectionOrder = remember(selectedKeys) {
+        selectedKeys.withIndex().associate { it.value to it.index }
+    }
     if (layoutMode == ItemLayoutMode.LIST) {
         LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = bottomPaddingDp.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(files, key = { it.key }) { item ->
-                val idx = selectedKeys.indexOf(item.key)
+                val idx = selectionOrder[item.key] ?: -1
                 SharedFileListRow(item, if (idx >= 0) idx + 1 else null, idx >= 0 && watermarkEnabled && item.isImage, item.absolutePath in starredPaths, colorLabels[item.absolutePath] ?: ColorLabel.NONE, showExtensions, { onFileClick(item) }, { onFileLongClick(item) }, { onToggleCheck(item) }, { onShowDetails(item) })
             }
         }
     } else {
         LazyVerticalGrid(columns = GridCells.Fixed(3), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = bottomPaddingDp.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(files, key = { it.key }) { item ->
-                val idx = selectedKeys.indexOf(item.key)
+                val idx = selectionOrder[item.key] ?: -1
                 SharedFileGridTile(item, if (idx >= 0) idx + 1 else null, idx >= 0 && watermarkEnabled && item.isImage, item.absolutePath in starredPaths, colorLabels[item.absolutePath] ?: ColorLabel.NONE, showExtensions, { onFileClick(item) }, { onFileLongClick(item) }, { onToggleCheck(item) })
             }
         }
@@ -1350,6 +1392,9 @@ private fun FileSystemContent(
     onShowDetails: (FileEntry) -> Unit,
 ) {
     val colors = AppTheme.colors
+    val selectionOrder = remember(selectedKeys) {
+        selectedKeys.withIndex().associate { it.value to it.index }
+    }
     if (subFolders.isEmpty() && files.isEmpty()) { EmptyState("Empty folder", "No sub-folders or files here"); return }
     if (layoutMode == ItemLayoutMode.LIST) {
         LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = bottomPaddingDp.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1362,7 +1407,7 @@ private fun FileSystemContent(
             if (files.isNotEmpty()) {
                 item(key = "hdr_f") { Text("Files (${files.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.textSecondary, modifier = Modifier.padding(top = if (subFolders.isNotEmpty()) 6.dp else 0.dp)) }
                 items(files, key = { it.key }) { item ->
-                    val idx = selectedKeys.indexOf(item.key)
+                    val idx = selectionOrder[item.key] ?: -1
                     SharedFileListRow(item, if (idx >= 0) idx + 1 else null, idx >= 0 && watermarkEnabled && item.isImage, item.absolutePath in starredPaths, colorLabels[item.absolutePath] ?: ColorLabel.NONE, showExtensions, { onFileClick(item) }, { onFileLongClick(item) }, { onToggleCheck(item) }, { onShowDetails(item) })
                 }
             }
@@ -1378,7 +1423,7 @@ private fun FileSystemContent(
             if (files.isNotEmpty()) {
                 item(span = { GridItemSpan(6) }, key = "hdr_fg") { Text("Files (${files.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.textSecondary, modifier = Modifier.padding(top = if (subFolders.isNotEmpty()) 6.dp else 0.dp)) }
                 items(files, key = { it.key }, span = { GridItemSpan(2) }) { item ->
-                    val idx = selectedKeys.indexOf(item.key)
+                    val idx = selectionOrder[item.key] ?: -1
                     SharedFileGridTile(item, if (idx >= 0) idx + 1 else null, idx >= 0 && watermarkEnabled && item.isImage, item.absolutePath in starredPaths, colorLabels[item.absolutePath] ?: ColorLabel.NONE, showExtensions, { onFileClick(item) }, { onFileLongClick(item) }, { onToggleCheck(item) })
                 }
             }

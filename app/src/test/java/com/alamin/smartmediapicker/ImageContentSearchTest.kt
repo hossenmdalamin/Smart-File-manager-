@@ -39,6 +39,14 @@ class ImageContentSearchTest {
     }
 
     @Test
+    fun ocrSampleSize_boundsLargeImageDecode_andKeepsSmallImagesFullSize() {
+        assertEquals(1, ocrSampleSize(2400, 1800))
+        assertEquals(2, ocrSampleSize(4000, 3000))
+        assertEquals(8, ocrSampleSize(12000, 9000))
+        assertEquals(1, ocrSampleSize(0, 9000))
+    }
+
+    @Test
     fun findImagesByTokens_matches_image_whose_ocr_text_contains_any_token() {
         val a = entry("a.jpg", "/a.jpg")
         val b = entry("b.jpg", "/b.jpg")

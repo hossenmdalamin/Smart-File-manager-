@@ -12,6 +12,7 @@ import android.os.Environment
 import android.os.StatFs
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract
+import android.util.LruCache
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -54,8 +55,15 @@ object AppMediaRepository {
         "dcim", "pictures", "movies", "download", "downloads", "documents", "music", "recordings", "audiobooks"
     )
 
-    private val appIconCache = mutableMapOf<String, Bitmap?>()
-    private val appLabelCache = mutableMapOf<String, String>()
+    private val appIconCacheSizeKb = minOf(
+        (Runtime.getRuntime().maxMemory() / 1024L / 16L).toInt(),
+        2 * 1024,
+    ).coerceAtLeast(512)
+    private val appIconCache = object : LruCache<String, Bitmap>(appIconCacheSizeKb) {
+        override fun sizeOf(key: String, value: Bitmap): Int = maxOf(1, value.byteCount / 1024)
+    }
+    private val appIconMissCache = LruCache<String, Boolean>(256)
+    private val appLabelCache = LruCache<String, String>(256)
 
     /** Builds App Media groups from both indexed MediaStore files and direct Android/media scanning. */
     suspend fun buildAppMediaGroups(
@@ -217,26 +225,34 @@ object AppMediaRepository {
 
     suspend fun loadAppIcon(context: Context, packageName: String?): Bitmap? {
         if (packageName.isNullOrBlank()) return null
-        if (appIconCache.containsKey(packageName)) return appIconCache[packageName]
+        if (appIconMissCache.get(packageName) != null) return null
+        appIconCache.get(packageName)?.let { return it }
         return withContext(Dispatchers.IO) {
+            if (appIconMissCache.get(packageName) != null) return@withContext null
+            appIconCache.get(packageName)?.let { return@withContext it }
             val bmp = runCatching {
                 val drawable = context.packageManager.getApplicationIcon(packageName)
                 drawableToBitmap(drawable, 96)
             }.getOrNull()
-            appIconCache[packageName] = bmp
+            if (bmp != null) {
+                appIconMissCache.remove(packageName)
+                appIconCache.put(packageName, bmp)
+            } else {
+                appIconMissCache.put(packageName, true)
+            }
             bmp
         }
     }
 
     private fun resolveAppLabel(pm: PackageManager, pkg: String): String {
-        appLabelCache[pkg]?.let { return it }
+        appLabelCache.get(pkg)?.let { return it }
         val resolved = runCatching {
             val info = pm.getApplicationInfo(pkg, 0)
             pm.getApplicationLabel(info).toString()
         }.getOrElse {
             pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
         }
-        appLabelCache[pkg] = resolved
+        appLabelCache.put(pkg, resolved)
         return resolved
     }
 

@@ -39,6 +39,7 @@ class MainActivity : FragmentActivity() {
     private var vaultEntries by mutableStateOf<List<SafeVaultEntry>>(emptyList())
 
     private var isLoading by mutableStateOf(false)
+    private var didLoadLibrary = false
     private var hasPermission by mutableStateOf(false)
     private var isPartialAccess by mutableStateOf(false)
     private var hasAllFilesAccess by mutableStateOf(false)
@@ -576,7 +577,7 @@ class MainActivity : FragmentActivity() {
         val prevAll = hasAllFilesAccess
         updatePermissionState()
         if ((hasPermission || hasAllFilesAccess) &&
-            (!prevHas || prevPartial != isPartialAccess || prevAll != hasAllFilesAccess || allFiles.isEmpty())
+            (!prevHas || prevPartial != isPartialAccess || prevAll != hasAllFilesAccess || !didLoadLibrary)
         ) {
             reloadAll()
         }
@@ -962,22 +963,30 @@ class MainActivity : FragmentActivity() {
         if (isLoading) return
         isLoading = true
         lifecycleScope.launch {
-            val result = MediaRepository.loadAll(
-                context = this@MainActivity,
-                allowedCategories = pickerRequest.allowedCategories,
-                hasAllFilesAccess = hasAllFilesAccess,
-            )
-            allFiles = result.files
-            allFolders = result.folders
-            storageStats = result.storageStats
-            storageVolumes = AppMediaRepository.detectStorageVolumes(this@MainActivity)
-            appMediaGroups = AppMediaRepository.buildAppMediaGroups(
-                context = this@MainActivity,
-                indexedFiles = result.files,
-                hasAllFilesAccess = hasAllFilesAccess,
-                showStatuses = showWhatsAppStatuses,
-            )
-            isLoading = false
+            try {
+                val result = MediaRepository.loadAll(
+                    context = this@MainActivity,
+                    allowedCategories = pickerRequest.allowedCategories,
+                    hasAllFilesAccess = hasAllFilesAccess,
+                )
+                allFiles = result.files
+                allFolders = result.folders
+                storageStats = result.storageStats
+                storageVolumes = AppMediaRepository.detectStorageVolumes(this@MainActivity)
+                appMediaGroups = AppMediaRepository.buildAppMediaGroups(
+                    context = this@MainActivity,
+                    indexedFiles = result.files,
+                    hasAllFilesAccess = hasAllFilesAccess,
+                    showStatuses = showWhatsAppStatuses,
+                )
+                didLoadLibrary = true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                statusError = e.message ?: "Could not load files from storage."
+            } finally {
+                isLoading = false
+            }
         }
     }
 

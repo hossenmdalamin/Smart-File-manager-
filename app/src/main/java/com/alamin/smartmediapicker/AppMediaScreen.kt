@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -53,6 +54,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 fun AppMediaScreen(
@@ -253,11 +257,20 @@ fun AppMediaScreen(
         }
     } else {
         // Inside selected app
-        val filteredFiles = remember(selectedApp.files, subFilter, searchQuery, fileSortOrder) {
-            val sub = AppMediaRepository.filterAppFiles(selectedApp.files, subFilter)
-            val tokens = searchQuery.trim().lowercase().split(' ').filter { it.isNotEmpty() }
-            val searched = if (tokens.isEmpty()) sub else sub.filter { f -> tokens.all { f.searchIndex.contains(it) } }
-            MediaRepository.sortFiles(searched, fileSortOrder)
+        var filteredFiles by remember(selectedApp.id) { mutableStateOf(selectedApp.files) }
+        LaunchedEffect(selectedApp.files, subFilter, searchQuery, fileSortOrder) {
+            if (searchQuery.isNotBlank()) delay(70L)
+            filteredFiles = withContext(Dispatchers.Default) {
+                val sub = AppMediaRepository.filterAppFiles(selectedApp.files, subFilter)
+                val tokens = searchQuery.trim().lowercase().split(' ').filter { it.isNotEmpty() }
+                val searched = if (tokens.isEmpty()) sub else sub.filter { file ->
+                    tokens.all { file.searchIndex.contains(it) }
+                }
+                MediaRepository.sortFiles(searched, fileSortOrder)
+            }
+        }
+        val selectionOrder = remember(selectedKeys) {
+            selectedKeys.withIndex().associate { it.value to it.index }
         }
 
         Column(modifier = Modifier.fillMaxSize()) {
@@ -401,7 +414,7 @@ fun AppMediaScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(filteredFiles, key = { it.key }) { item ->
-                        val idx = selectedKeys.indexOf(item.key)
+                        val idx = selectionOrder[item.key] ?: -1
                         SharedFileListRow(
                             item = item,
                             selectionNumber = if (idx >= 0) idx + 1 else null,
@@ -424,7 +437,7 @@ fun AppMediaScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     items(filteredFiles, key = { it.key }) { item ->
-                        val idx = selectedKeys.indexOf(item.key)
+                        val idx = selectionOrder[item.key] ?: -1
                         SharedFileGridTile(
                             item = item,
                             selectionNumber = if (idx >= 0) idx + 1 else null,

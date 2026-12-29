@@ -51,6 +51,17 @@ object MediaRepository {
     val storageRootPath: String
         get() = storageRoot.absolutePath.trimEnd('/')
 
+    private fun hasHiddenPathSegment(relativePath: String): Boolean {
+        var segmentStart = 0
+        for (index in 0..relativePath.length) {
+            if (index == relativePath.length || relativePath[index] == '/') {
+                if (index > segmentStart && relativePath[segmentStart] == '.') return true
+                segmentStart = index + 1
+            }
+        }
+        return false
+    }
+
     suspend fun loadAll(
         context: Context,
         allowedCategories: Set<FileCategory>,
@@ -421,20 +432,32 @@ object MediaRepository {
         val cleanRel = currentRelPath.trim('/')
         val cal = Calendar.getInstance()
 
-        // Quick lookup from indexed files so we get fast MediaStore thumbnails & durations
-        val indexedByAbs = HashMap<String, FileEntry>(allIndexedFiles.size.coerceAtLeast(16))
-        val coverByPrefix = HashMap<String, FileEntry>()
-        for (f in allIndexedFiles) {
-            indexedByAbs[f.absolutePath] = f
-            if (f.isMedia && f.relativePath.isNotBlank() && !coverByPrefix.containsKey(f.relativePath)) {
-                coverByPrefix[f.relativePath] = f
-            }
-        }
-
         if (hasAllFilesAccess) {
             val targetDir = if (cleanRel.isEmpty()) storageRoot else File(storageRoot, cleanRel)
             val children = runCatching { targetDir.listFiles() }.getOrNull()
             if (children != null) {
+                // Only retain lookups for this directory's direct children. Building maps for
+                // the entire MediaStore result on every navigation caused large allocation spikes.
+                val directFilePaths = children.asSequence()
+                    .filter { it.isFile }
+                    .mapTo(HashSet()) { it.absolutePath }
+                val childFolderPaths = children.asSequence()
+                    .filter { it.isDirectory }
+                    .mapTo(HashSet()) { child ->
+                        if (cleanRel.isEmpty()) child.name else "$cleanRel/${child.name}"
+                    }
+                val indexedByAbs = HashMap<String, FileEntry>(directFilePaths.size)
+                val coverByPath = HashMap<String, FileEntry>(childFolderPaths.size)
+                if (directFilePaths.isNotEmpty() || childFolderPaths.isNotEmpty()) {
+                    for (file in allIndexedFiles) {
+                        if (file.absolutePath in directFilePaths) {
+                            indexedByAbs[file.absolutePath] = file
+                        }
+                        if (file.isMedia && file.relativePath in childFolderPaths) {
+                            coverByPath.putIfAbsent(file.relativePath, file)
+                        }
+                    }
+                }
                 val subFolders = mutableListOf<FolderEntry>()
                 val directFiles = mutableListOf<FileEntry>()
 
@@ -447,7 +470,7 @@ object MediaRepository {
                         val modSec = child.lastModified() / 1000L
                         val subChildren = runCatching { child.list() }.getOrNull()
                         val directCount = if (subChildren == null) 0 else if (showHidden) subChildren.size else subChildren.count { !it.startsWith(".") }
-                        val cover = coverByPrefix[childRel]
+                        val cover = coverByPath[childRel]
                         subFolders += FolderEntry(
                             id = childRel,
                             name = name,
@@ -506,7 +529,7 @@ object MediaRepository {
         val directFiles = mutableListOf<FileEntry>()
 
         for (file in allIndexedFiles) {
-            if (!showHidden && (file.name.startsWith(".") || file.relativePath.split('/').any { it.startsWith(".") })) {
+            if (!showHidden && (file.name.startsWith(".") || hasHiddenPathSegment(file.relativePath))) {
                 continue
             }
             if (file.relativePath == cleanRel) {
@@ -582,7 +605,7 @@ object MediaRepository {
     ): List<FolderEntry> = withContext(Dispatchers.Default) {
         val tokens = query.trim().lowercase(Locale.ROOT).split(' ').filter { it.isNotEmpty() }
         val filtered = folders.filter { folder ->
-            if (!showHidden && (folder.name.startsWith(".") || folder.relativePath.split('/').any { it.startsWith(".") })) {
+            if (!showHidden && (folder.name.startsWith(".") || hasHiddenPathSegment(folder.relativePath))) {
                 return@filter false
             }
             if (tokens.isEmpty()) return@filter true
@@ -630,7 +653,7 @@ object MediaRepository {
         }
         val filtered = ArrayList<FileEntry>(minOf(files.size, 256))
         for (file in files) {
-            if (!showHidden && (file.name.startsWith(".") || file.relativePath.split('/').any { it.startsWith(".") })) {
+            if (!showHidden && (file.name.startsWith(".") || hasHiddenPathSegment(file.relativePath))) {
                 continue
             }
             if (folderRelativePath != null && file.relativePath != folderRelativePath) continue

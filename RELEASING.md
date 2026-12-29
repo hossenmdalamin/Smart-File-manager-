@@ -78,10 +78,10 @@ The script intentionally stops if that version's output folder already exists, t
 
 ## 4. Publish the GitHub Release
 
-Create a **stable** GitHub Release with tag `v<versionName>` (for this build: `v1.6.0`). Include a release-note line with the exact numeric version code, for example:
+Create a **stable** GitHub Release with tag `v<versionName>` (for this build: `v1.6.2`). Include a release-note line with the exact numeric version code, for example:
 
 ```text
-versionCode: 7
+versionCode: 9
 ```
 
 Upload every file inside `release-assets/v<versionName>/` as a release asset. Do not upload the keystore or `keystore.properties`.
@@ -96,11 +96,11 @@ The packaging script generates `update-metadata.json` using the actual SHA-256 d
 {
   "schemaVersion": 1,
   "packageName": "com.alamin.smartmediapicker",
-  "versionCode": 7,
-  "versionName": "1.6.0",
+  "versionCode": 9,
+  "versionName": "1.6.2",
   "assets": [
     {
-      "name": "Smart-File-Manager-v1.6.0-arm64-v8a.apk",
+      "name": "Smart-File-Manager-v1.6.2-arm64-v8a.apk",
       "abi": "arm64-v8a",
       "sha256": "<64-character-lowercase-sha256-hex>"
     }
