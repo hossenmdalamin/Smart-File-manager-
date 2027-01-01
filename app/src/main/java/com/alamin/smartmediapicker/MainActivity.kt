@@ -400,10 +400,10 @@ class MainActivity : FragmentActivity() {
                                     .onFailure { statusError = it.message ?: "Could not rename file." }
                             }
                         },
-                        onBatchRename = { entries, prefix, start, keepExt ->
+                        onBatchRename = { entries, spec ->
                             lifecycleScope.launch {
                                 processingMessage = "Renaming ${entries.size} files…"
-                                FileOpsManager.batchRename(this@MainActivity, entries, prefix, start, keepExt)
+                                FileOpsManager.batchRename(this@MainActivity, entries, spec)
                                     .onSuccess { toast("Renamed $it files"); reloadAll() }
                                     .onFailure { statusError = it.message ?: "Batch rename failed." }
                                 processingMessage = null

@@ -8,6 +8,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.UUID
 
 data class FileChecksums(
     val md5: String,
@@ -65,37 +66,65 @@ object FileOpsManager {
     suspend fun batchRename(
         context: Context,
         entries: List<FileEntry>,
-        prefix: String,
-        startNumber: Int = 1,
-        keepExtension: Boolean = true,
+        spec: BatchRenameSpec,
     ): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
-            val cleanPrefix = prefix.trim().replace('/', '_').replace('\\', '_')
-            require(cleanPrefix.isNotEmpty()) { "Enter a name prefix" }
-            val padWidth = maxOf(2, (startNumber + entries.size).toString().length)
-            var count = 0
-            val toScan = mutableListOf<String>()
-            entries.forEachIndexed { idx, entry ->
-                val src = File(entry.absolutePath)
-                if (!src.exists()) return@forEachIndexed
-                val num = (startNumber + idx).toString().padStart(padWidth, '0')
-                val extSuffix = if (keepExtension && entry.extension.isNotBlank()) ".${entry.extension}" else ""
-                var candidate = File(src.parentFile ?: MediaRepository.storageRoot, "${cleanPrefix}_$num$extSuffix")
-                var dup = 1
-                while (candidate.exists() && candidate.absolutePath != src.absolutePath) {
-                    candidate = File(src.parentFile ?: MediaRepository.storageRoot, "${cleanPrefix}_${num}_$dup$extSuffix")
-                    dup++
+            require(entries.isNotEmpty()) { "Select at least one file." }
+            if (spec.mode == BatchRenameMode.TEXT) require(spec.value.isNotBlank()) { "Enter text to add." }
+
+            val preview = BatchRenamePlanner.preview(entries, spec)
+            val conflict = preview.firstOrNull { it.conflictReason != null }
+            check(conflict == null) { conflict?.conflictReason ?: "Rename conflict." }
+            val changes = preview.filter { it.sourcePath != it.targetPath }
+            check(changes.isNotEmpty()) { "The selected files already have these names." }
+            check(changes.all { File(it.sourcePath).isFile }) { "One or more selected files could not be found." }
+
+            // Stage every source beside itself first. This allows safe batches where a new
+            // name is currently held by another selected file, without overwriting anything.
+            val staged = mutableListOf<Pair<BatchRenamePreview, File>>()
+            for (item in changes) {
+                val source = File(item.sourcePath)
+                val temporary = File(source.parentFile ?: MediaRepository.storageRoot, ".sfm-rename-${UUID.randomUUID()}.tmp")
+                check(source.renameTo(temporary)) {
+                    restoreBatchRename(staged)
+                    "Could not stage ${source.name}. Check All Files Access."
                 }
-                if (src.renameTo(candidate)) {
-                    count++
-                    toScan += src.absolutePath
-                    toScan += candidate.absolutePath
-                }
+                staged += item to temporary
             }
-            if (toScan.isNotEmpty()) scanPaths(context, toScan)
-            check(count > 0) { "No files could be renamed. Check All Files Access." }
-            count
+
+            val committed = mutableListOf<Pair<BatchRenamePreview, File>>()
+            for ((item, temporary) in staged) {
+                val target = File(item.targetPath)
+                if (!temporary.renameTo(target)) {
+                    val rollbackSucceeded = restoreBatchRename(staged, committed)
+                    check(rollbackSucceeded) {
+                        "Rename failed and some names could not be restored. Check the selected folder."
+                    }
+                    error("Could not rename ${item.sourceName}. No files were intentionally overwritten.")
+                }
+                committed += item to temporary
+            }
+
+            scanPaths(context, changes.flatMap { listOf(it.sourcePath, it.targetPath) })
+            changes.size
         }
+    }
+
+    private fun restoreBatchRename(
+        staged: List<Pair<BatchRenamePreview, File>>,
+        committed: List<Pair<BatchRenamePreview, File>> = emptyList(),
+    ): Boolean {
+        var restored = true
+        for ((item, temporary) in committed.asReversed()) {
+            val target = File(item.targetPath)
+            if (target.exists() && !target.renameTo(temporary)) restored = false
+        }
+        for ((item, temporary) in staged.asReversed()) {
+            val source = File(item.sourcePath)
+            val recoveryFile = if (temporary.exists()) temporary else File(item.targetPath)
+            if (recoveryFile.exists() && !recoveryFile.renameTo(source)) restored = false
+        }
+        return restored
     }
 
     suspend fun copyEntries(

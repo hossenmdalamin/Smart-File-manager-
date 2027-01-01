@@ -607,7 +607,7 @@ fun SharedFileGridTile(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(1.2f)
+            .aspectRatio(1f)
             .clip(RoundedCornerShape(12.dp))
             .background(if (item.isMedia) colors.tilePlaceholder else colors.surface)
             .border(
@@ -671,7 +671,7 @@ fun SharedFileGridTile(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(5.dp)
-                .size(24.dp)
+                .size(22.dp)
                 .clip(CircleShape)
                 .background(if (isSelected) colors.primary else Color(0x660F172A))
                 .border(1.5.dp, Color.White, CircleShape)

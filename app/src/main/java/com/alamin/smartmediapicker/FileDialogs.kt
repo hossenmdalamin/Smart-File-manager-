@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,6 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
@@ -80,50 +83,128 @@ fun RenameDialog(
 
 @Composable
 fun BatchRenameDialog(
-    count: Int,
-    sampleExtension: String,
-    onConfirm: (String, Int, Boolean) -> Unit,
+    entries: List<FileEntry>,
+    onConfirm: (BatchRenameSpec) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = AppTheme.colors
-    var prefix by remember { mutableStateOf("File") }
+    var mode by remember { mutableStateOf(BatchRenameMode.NUMBERS) }
+    var placement by remember { mutableStateOf(BatchRenamePlacement.PREFIX) }
+    var text by remember { mutableStateOf("") }
     var startNumText by remember { mutableStateOf("1") }
     var keepExt by remember { mutableStateOf(true) }
     val startNum = startNumText.toIntOrNull()?.coerceAtLeast(0) ?: 1
-    val pad = maxOf(2, (startNum + count).toString().length)
-    val preview = "${prefix.trim().ifBlank { "File" }}_${startNum.toString().padStart(pad, '0')}" +
-        if (keepExt && sampleExtension.isNotBlank()) ".$sampleExtension" else ""
+    val spec = BatchRenameSpec(mode, text, placement, startNum, keepExt)
+    val preview by produceState(emptyList<BatchRenamePreview>(), entries, spec) {
+        value = withContext(Dispatchers.IO) { BatchRenamePlanner.preview(entries, spec) }
+    }
+    val previewReady = preview.size == entries.size
+    val firstConflict = preview.firstOrNull { it.conflictReason != null }
+    val canRename = previewReady && (mode != BatchRenameMode.TEXT || text.isNotBlank()) &&
+        firstConflict == null && preview.any { it.sourcePath != it.targetPath }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Batch Rename ($count files)", fontWeight = FontWeight.Bold) },
+        title = { Text("Batch Rename (${entries.size} files)", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = prefix,
-                    onValueChange = { prefix = it.take(40) },
-                    label = { Text("Name prefix") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = startNumText,
-                    onValueChange = { startNumText = it.filter { c -> c.isDigit() }.take(5) },
-                    label = { Text("Start number") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            Column(
+                modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                Text("Naming style", fontSize = 12.sp, color = colors.textSecondary, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    BatchRenameMode.entries.forEach { choice ->
+                        val selected = mode == choice
+                        val label = when (choice) {
+                            BatchRenameMode.TEXT -> "Text"
+                            BatchRenameMode.NUMBERS -> "Numbers"
+                            BatchRenameMode.LETTERS -> "A–Z"
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) colors.primarySoft else colors.surfaceMuted)
+                                .border(1.dp, if (selected) colors.primary else colors.border, RoundedCornerShape(10.dp))
+                                .clickable { mode = choice }
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(label, fontSize = 12.sp, color = if (selected) colors.primarySoftText else colors.textSecondary, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                }
+
+                if (mode == BatchRenameMode.TEXT) {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it.take(40) },
+                        label = { Text("Text to add") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else if (mode == BatchRenameMode.NUMBERS) {
+                    OutlinedTextField(
+                        value = startNumText,
+                        onValueChange = { startNumText = it.filter(Char::isDigit).take(9) },
+                        label = { Text("Start number") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    Text("Files are labeled A, B, C … Z, AA, AB …", fontSize = 12.sp, color = colors.textSecondary)
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BatchRenamePlacement.entries.forEach { choice ->
+                        val selected = placement == choice
+                        val label = if (choice == BatchRenamePlacement.PREFIX) "Add as prefix" else "Add as suffix"
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) colors.primarySoft else colors.surfaceMuted)
+                                .border(1.dp, if (selected) colors.primary else colors.border, RoundedCornerShape(10.dp))
+                                .clickable { placement = choice }
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(label, fontSize = 11.sp, color = if (selected) colors.primarySoftText else colors.textSecondary, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                }
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = keepExt, onCheckedChange = { keepExt = it })
-                    Text("Keep file extension (.$sampleExtension)", fontSize = 13.sp)
+                    Text("Keep each file’s extension", fontSize = 13.sp)
                 }
-                Text("Preview: $preview", fontSize = 12.sp, color = colors.primary, fontWeight = FontWeight.SemiBold)
+
+                Text("Preview", fontSize = 12.sp, color = colors.textSecondary, fontWeight = FontWeight.SemiBold)
+                if (!previewReady) {
+                    Text("Preparing names…", fontSize = 12.sp, color = colors.textMuted)
+                } else if (mode == BatchRenameMode.TEXT && text.isBlank()) {
+                    Text("Enter text to preview the new names.", fontSize = 12.sp, color = colors.textMuted)
+                } else {
+                    preview.take(4).forEach { item ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "${item.sourceName}  →  ${item.targetName}",
+                                fontSize = 11.sp,
+                                color = if (item.conflictReason == null) colors.textPrimary else Color(0xFFDC2626),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            item.conflictReason?.let { Text(it, fontSize = 10.5.sp, color = Color(0xFFDC2626)) }
+                        }
+                    }
+                    if (preview.size > 4) Text("And ${preview.size - 4} more…", fontSize = 11.sp, color = colors.textMuted)
+                }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(prefix, startNum, keepExt) },
-                enabled = prefix.trim().isNotEmpty(),
+                onClick = { onConfirm(spec) },
+                enabled = canRename,
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
             ) { Text("Rename All") }
         },

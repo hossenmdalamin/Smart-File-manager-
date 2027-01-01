@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -71,6 +73,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -957,13 +960,12 @@ fun MediaPickerScreen(
 
     if (showBatchRenameDialog && selectedFiles.isNotEmpty()) {
         BatchRenameDialog(
-            count = selectedFiles.size,
-            sampleExtension = selectedFiles.first().extension,
-            onConfirm = { prefix, start, keep ->
+            entries = selectedFiles,
+            onConfirm = { spec ->
                 showBatchRenameDialog = false
                 val batch = selectedFiles
                 selectedKeys = emptyList()
-                onBatchRename(batch, prefix, start, keep)
+                onBatchRename(batch, spec)
             },
             onDismiss = { showBatchRenameDialog = false },
         )
@@ -1696,6 +1698,12 @@ private fun MediaTopHeader(
     onOpenSettings: () -> Unit,
 ) {
     val colors = AppTheme.colors
+    var refreshRevision by remember { mutableStateOf(0) }
+    val refreshRotation by animateFloatAsState(
+        targetValue = refreshRevision * 360f,
+        animationSpec = tween(durationMillis = 560),
+        label = "refresh rotation",
+    )
     Row(
         modifier = Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1723,8 +1731,16 @@ private fun MediaTopHeader(
                 maxLines = 1,
             )
         }
-        IconButton(onClick = onRefreshAll, modifier = Modifier.size(44.dp)) {
-            Icon(AppIcons.Refresh, contentDescription = "Refresh", tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+        IconButton(
+            onClick = { refreshRevision += 1; onRefreshAll() },
+            modifier = Modifier.size(44.dp),
+        ) {
+            Icon(
+                AppIcons.Refresh,
+                contentDescription = "Refresh",
+                tint = colors.textSecondary,
+                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = refreshRotation },
+            )
         }
         Box {
             IconButton(onClick = { onToggleThemeMenu(true) }, modifier = Modifier.size(44.dp)) {

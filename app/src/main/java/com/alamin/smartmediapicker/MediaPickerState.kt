@@ -77,7 +77,7 @@ data class MediaPickerActions(
     val onCreateNewFolder: (String, String) -> Unit,
     val onCreateTextFile: (String, String, String) -> Unit,
     val onRenameFile: (FileEntry, String) -> Unit,
-    val onBatchRename: (List<FileEntry>, String, Int, Boolean) -> Unit,
+    val onBatchRename: (List<FileEntry>, BatchRenameSpec) -> Unit,
     val onCopyFiles: (List<FileEntry>, String) -> Unit,
     val onMoveFiles: (List<FileEntry>, String) -> Unit,
     val onCompressZip: (List<FileEntry>, String, String) -> Unit,
