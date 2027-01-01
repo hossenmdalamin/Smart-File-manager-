@@ -205,6 +205,32 @@ enum class ItemLayoutMode(val label: String) {
     LIST("List"),
 }
 
+fun folderLayoutPreferenceKey(path: String): String {
+    val segments = mutableListOf<String>()
+    path.replace('\\', '/').split('/').forEach { segment ->
+        when (segment) {
+            "", "." -> Unit
+            ".." -> if (segments.isNotEmpty()) segments.removeAt(segments.lastIndex)
+            else -> segments += segment
+        }
+    }
+    return segments.joinToString(separator = "/", prefix = "/")
+}
+
+fun resolveFolderLayoutMode(
+    path: String,
+    pathModes: Map<String, ItemLayoutMode>,
+    fallback: ItemLayoutMode,
+): ItemLayoutMode {
+    var key = folderLayoutPreferenceKey(path)
+    while (true) {
+        pathModes[key]?.let { return it }
+        if (key == "/") return fallback
+        val parent = key.substringBeforeLast('/', "")
+        key = if (parent.isBlank()) "/" else parent
+    }
+}
+
 enum class FolderSortOrder(val label: String) {
     PATH_ASC("Path (A–Z)"),
     PATH_DESC("Path (Z–A)"),

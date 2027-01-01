@@ -77,6 +77,7 @@ object AppPrefs {
     private const val KEY_FOLDER_BROWSE_MODE = "folder_browse_mode"
     private const val KEY_FOLDER_LAYOUT = "folder_layout_mode"
     private const val KEY_FILE_LAYOUT = "file_layout_mode"
+    private const val KEY_PATH_LAYOUT_MODES_JSON = "path_layout_modes_json"
     private const val KEY_FOLDER_SORT = "folder_sort_order"
     private const val KEY_FILE_SORT = "file_sort_order"
     private const val KEY_SHOW_HIDDEN = "show_hidden_files"
@@ -132,6 +133,25 @@ object AppPrefs {
 
     fun saveFileLayout(context: Context, mode: ItemLayoutMode) {
         prefs(context).edit().putString(KEY_FILE_LAYOUT, mode.name).apply()
+    }
+
+    fun loadPathLayoutModes(context: Context): Map<String, ItemLayoutMode> = runCatching {
+        val raw = prefs(context).getString(KEY_PATH_LAYOUT_MODES_JSON, null) ?: return emptyMap()
+        val root = JSONObject(raw)
+        val result = LinkedHashMap<String, ItemLayoutMode>()
+        val keys = root.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val mode = runCatching { ItemLayoutMode.valueOf(root.optString(key)) }.getOrNull() ?: continue
+            result[folderLayoutPreferenceKey(key)] = mode
+        }
+        result
+    }.getOrDefault(emptyMap())
+
+    fun savePathLayoutModes(context: Context, pathModes: Map<String, ItemLayoutMode>) {
+        val root = JSONObject()
+        pathModes.forEach { (path, mode) -> root.put(folderLayoutPreferenceKey(path), mode.name) }
+        prefs(context).edit().putString(KEY_PATH_LAYOUT_MODES_JSON, root.toString()).apply()
     }
 
     fun loadFolderSort(context: Context): FolderSortOrder =

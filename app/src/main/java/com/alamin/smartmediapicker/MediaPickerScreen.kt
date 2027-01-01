@@ -124,6 +124,7 @@ fun MediaPickerScreen(
     val folderBrowseMode = prefs.folderBrowseMode
     val folderLayoutMode = prefs.folderLayoutMode
     val fileLayoutMode = prefs.fileLayoutMode
+    val pathLayoutModes = prefs.pathLayoutModes
     val folderSortOrder = prefs.folderSortOrder
     val fileSortOrder = prefs.fileSortOrder
     val showHiddenFiles = prefs.showHiddenFiles
@@ -155,6 +156,7 @@ fun MediaPickerScreen(
     val onFolderBrowseModeChange = actions.onFolderBrowseModeChange
     val onFolderLayoutChange = actions.onFolderLayoutChange
     val onFileLayoutChange = actions.onFileLayoutChange
+    val onPathLayoutChange = actions.onPathLayoutChange
     val onFolderSortChange = actions.onFolderSortChange
     val onFileSortChange = actions.onFileSortChange
     val onShowHiddenChange = actions.onShowHiddenChange
@@ -257,6 +259,14 @@ fun MediaPickerScreen(
     var selectedAppGroup by remember { mutableStateOf<AppMediaGroup?>(null) }
     var selectedFlatFolder by remember { mutableStateOf<FolderEntry?>(null) }
     var currentFsPath by remember { mutableStateOf("") }
+    val currentFileLayoutPath = if (folderBrowseMode == FolderBrowseMode.FILE_SYSTEM) {
+        currentFsPath
+    } else {
+        selectedFlatFolder?.relativePath.orEmpty()
+    }
+    val currentPathLayoutMode = remember(currentFileLayoutPath, pathLayoutModes, fileLayoutMode) {
+        resolveFolderLayoutMode(currentFileLayoutPath, pathLayoutModes, fileLayoutMode)
+    }
     var fsListing by remember { mutableStateOf(DirectoryListing(emptyList(), emptyList())) }
 
     // Menus, Sheets, Dialogs
@@ -582,7 +592,8 @@ fun MediaPickerScreen(
                     hasAllFilesAccess = hasAllFilesAccess,
                     selectedFlatFolder = selectedFlatFolder,
                     folderLayoutMode = folderLayoutMode,
-                    fileLayoutMode = fileLayoutMode,
+                    fileLayoutMode = currentPathLayoutMode,
+                    fileLayoutPath = currentFileLayoutPath,
                     folderSortOrder = folderSortOrder,
                     fileSortOrder = fileSortOrder,
                     showFolderSortMenu = showFolderSortMenu,
@@ -597,7 +608,7 @@ fun MediaPickerScreen(
                     onNewTextFile = { showNewTextDialog = true },
                     onNewFolder = { newFolderNameInput = ""; showNewFolderDialog = true },
                     onFolderLayoutChange = onFolderLayoutChange,
-                    onFileLayoutChange = onFileLayoutChange,
+                    onPathLayoutChange = onPathLayoutChange,
                     onToggleFolderSortMenu = { showFolderSortMenu = it },
                     onToggleFileSortMenu = { showFileSortMenu = it },
                     onFolderSortChange = { onFolderSortChange(it); showFolderSortMenu = false },
@@ -760,7 +771,7 @@ fun MediaPickerScreen(
                         } else {
                             FileCollectionContent(
                                 files = sortedFilteredFiles,
-                                layoutMode = fileLayoutMode,
+                                layoutMode = currentPathLayoutMode,
                                 selectedKeys = selectedKeys,
                                 watermarkEnabled = watermarkConfig.enabled,
                                 starredPaths = starredPaths,
@@ -778,7 +789,7 @@ fun MediaPickerScreen(
                         FileSystemContent(
                             subFolders = fsSortedSubFolders,
                             files = fsSortedFiles,
-                            layoutMode = fileLayoutMode,
+                            layoutMode = currentPathLayoutMode,
                             selectedKeys = selectedKeys,
                             watermarkEnabled = watermarkConfig.enabled,
                             starredPaths = starredPaths,
@@ -1816,6 +1827,7 @@ private fun FoldersToolbar(
     showHiddenFiles: Boolean,
     watermarkEnabled: Boolean,
     currentFsPath: String,
+    fileLayoutPath: String,
     fsSubFolderCount: Int,
     fsFileCount: Int,
     onFolderBrowseModeChange: (FolderBrowseMode) -> Unit,
@@ -1823,7 +1835,7 @@ private fun FoldersToolbar(
     onNewTextFile: () -> Unit,
     onNewFolder: () -> Unit,
     onFolderLayoutChange: (ItemLayoutMode) -> Unit,
-    onFileLayoutChange: (ItemLayoutMode) -> Unit,
+    onPathLayoutChange: (String, ItemLayoutMode) -> Unit,
     onToggleFolderSortMenu: (Boolean) -> Unit,
     onToggleFileSortMenu: (Boolean) -> Unit,
     onFolderSortChange: (FolderSortOrder) -> Unit,
@@ -1867,7 +1879,11 @@ private fun FoldersToolbar(
             Box(
                 modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(colors.surfaceMuted).clickable {
                     val next = if (currentLayout == ItemLayoutMode.GRID) ItemLayoutMode.LIST else ItemLayoutMode.GRID
-                    if (isInsideFlatFolder || folderBrowseMode == FolderBrowseMode.FILE_SYSTEM) onFileLayoutChange(next) else onFolderLayoutChange(next)
+                    if (isInsideFlatFolder || folderBrowseMode == FolderBrowseMode.FILE_SYSTEM) {
+                        onPathLayoutChange(fileLayoutPath, next)
+                    } else {
+                        onFolderLayoutChange(next)
+                    }
                 },
                 contentAlignment = Alignment.Center,
             ) {

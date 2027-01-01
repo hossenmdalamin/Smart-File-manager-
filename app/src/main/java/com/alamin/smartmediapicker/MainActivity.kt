@@ -49,6 +49,7 @@ class MainActivity : FragmentActivity() {
     private var folderBrowseMode by mutableStateOf(FolderBrowseMode.ALL_FOLDERS)
     private var folderLayoutMode by mutableStateOf(ItemLayoutMode.GRID)
     private var fileLayoutMode by mutableStateOf(ItemLayoutMode.GRID)
+    private var pathLayoutModes by mutableStateOf<Map<String, ItemLayoutMode>>(emptyMap())
     private var folderSortOrder by mutableStateOf(FolderSortOrder.PATH_ASC)
     private var fileSortOrder by mutableStateOf(FileSortOrder.NEWEST)
     private var showHiddenFiles by mutableStateOf(false)
@@ -286,6 +287,7 @@ class MainActivity : FragmentActivity() {
                         folderBrowseMode = folderBrowseMode,
                         folderLayoutMode = folderLayoutMode,
                         fileLayoutMode = fileLayoutMode,
+                        pathLayoutModes = pathLayoutModes,
                         folderSortOrder = folderSortOrder,
                         fileSortOrder = fileSortOrder,
                         showHiddenFiles = showHiddenFiles,
@@ -352,6 +354,10 @@ class MainActivity : FragmentActivity() {
                         onFolderBrowseModeChange = { folderBrowseMode = it; AppPrefs.saveFolderBrowseMode(this, it) },
                         onFolderLayoutChange = { folderLayoutMode = it; AppPrefs.saveFolderLayout(this, it) },
                         onFileLayoutChange = { fileLayoutMode = it; AppPrefs.saveFileLayout(this, it) },
+                        onPathLayoutChange = { path, mode ->
+                            pathLayoutModes = pathLayoutModes + (folderLayoutPreferenceKey(path) to mode)
+                            AppPrefs.savePathLayoutModes(this, pathLayoutModes)
+                        },
                         onFolderSortChange = { folderSortOrder = it; AppPrefs.saveFolderSort(this, it) },
                         onFileSortChange = { fileSortOrder = it; AppPrefs.saveFileSort(this, it) },
                         onShowHiddenChange = { showHiddenFiles = it; AppPrefs.saveShowHidden(this, it) },
@@ -808,6 +814,7 @@ class MainActivity : FragmentActivity() {
         folderBrowseMode = AppPrefs.loadFolderBrowseMode(this)
         folderLayoutMode = AppPrefs.loadFolderLayout(this)
         fileLayoutMode = AppPrefs.loadFileLayout(this)
+        pathLayoutModes = AppPrefs.loadPathLayoutModes(this)
         folderSortOrder = AppPrefs.loadFolderSort(this)
         fileSortOrder = AppPrefs.loadFileSort(this)
         showHiddenFiles = AppPrefs.loadShowHidden(this)
