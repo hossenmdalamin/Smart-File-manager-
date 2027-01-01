@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -433,8 +434,8 @@ fun AppMediaScreen(
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
                     contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = if (selectedKeys.isNotEmpty()) 96.dp else 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(filteredFiles, key = { it.key }) { item ->
                         val idx = selectionOrder[item.key] ?: -1
@@ -606,7 +607,7 @@ fun SharedFileGridTile(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(114.dp)
+            .aspectRatio(1.2f)
             .clip(RoundedCornerShape(12.dp))
             .background(if (item.isMedia) colors.tilePlaceholder else colors.surface)
             .border(
@@ -620,7 +621,7 @@ fun SharedFileGridTile(
             Image(
                 bitmap = thumb!!.asImageBitmap(),
                 contentDescription = item.name,
-                contentScale = if (item.isImage) ContentScale.Fit else ContentScale.Crop,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
         } else if (!item.isMedia) {

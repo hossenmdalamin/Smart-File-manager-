@@ -1361,7 +1361,7 @@ private fun FileCollectionContent(
             }
         }
     } else {
-        LazyVerticalGrid(columns = GridCells.Fixed(3), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = bottomPaddingDp.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyVerticalGrid(columns = GridCells.Fixed(3), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = bottomPaddingDp.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(files, key = { it.key }) { item ->
                 val idx = selectionOrder[item.key] ?: -1
                 SharedFileGridTile(item, if (idx >= 0) idx + 1 else null, idx >= 0 && watermarkEnabled && item.isImage, item.absolutePath in starredPaths, colorLabels[item.absolutePath] ?: ColorLabel.NONE, showExtensions, { onFileClick(item) }, { onFileLongClick(item) }, { onToggleCheck(item) })
