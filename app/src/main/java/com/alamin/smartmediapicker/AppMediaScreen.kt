@@ -63,6 +63,7 @@ import kotlinx.coroutines.withContext
 fun AppMediaScreen(
     groups: List<AppMediaGroup>,
     isLoading: Boolean,
+    isScanningHiddenMedia: Boolean,
     searchQuery: String,
     selectedApp: AppMediaGroup?,
     hasAllFilesAccess: Boolean,
@@ -78,6 +79,7 @@ fun AppMediaScreen(
     isPickerMode: Boolean = false,
     onSelectApp: (AppMediaGroup?) -> Unit,
     onAddSafFolder: () -> Unit,
+    onScanHiddenMedia: () -> Unit,
     onOpenSafTree: (Uri) -> Unit,
     onGrantAllFilesAccess: () -> Unit,
     onFileClick: (FileEntry) -> Unit,
@@ -171,7 +173,7 @@ fun AppMediaScreen(
                         Icon(AppIcons.AppsGrid, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "App Media Hub (${visibleGroups.size} apps)",
+                            text = "App Media Hub (${visibleGroups.size} collections)",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary,
@@ -202,6 +204,28 @@ fun AppMediaScreen(
                             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
                         ) {
                             Text("Grant All Files Access →", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.primary)
+                        }
+                    }
+                    if (!isPickerMode) {
+                        TextButton(
+                            onClick = if (hasAllFilesAccess) onScanHiddenMedia else onGrantAllFilesAccess,
+                            enabled = !isScanningHiddenMedia,
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
+                        ) {
+                            if (isScanningHiddenMedia) {
+                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = colors.primary)
+                                Spacer(Modifier.width(7.dp))
+                            }
+                            Text(
+                                text = when {
+                                    isScanningHiddenMedia -> "Scanning hidden media…"
+                                    hasAllFilesAccess -> "Scan dot folders and .nomedia media →"
+                                    else -> "Allow access to scan hidden media →"
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.primary,
+                            )
                         }
                     }
                 }

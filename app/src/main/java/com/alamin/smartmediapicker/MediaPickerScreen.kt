@@ -111,6 +111,7 @@ fun MediaPickerScreen(
     val allFiles = data.allFiles
     val allFolders = data.allFolders
     val appMediaGroups = data.appMediaGroups
+    val isScanningHiddenMedia = data.isScanningHiddenMedia
     val storageVolumes = data.storageVolumes
     val storageStats = data.storageStats
     val trashEntries = data.trashEntries
@@ -176,6 +177,7 @@ fun MediaPickerScreen(
     val onSaveSearch = actions.onSaveSearch
     val onRemoveSavedSearch = actions.onRemoveSavedSearch
     val onAddSafFolder = actions.onAddSafFolder
+    val onScanHiddenMedia = actions.onScanHiddenMedia
     val onRemoveSafUri = actions.onRemoveSafUri
     val onCreateNewFolder = actions.onCreateNewFolder
     val onCreateTextFile = actions.onCreateTextFile
@@ -723,6 +725,7 @@ fun MediaPickerScreen(
                         AppMediaScreen(
                             groups = appMediaGroups,
                             isLoading = isLoading,
+                            isScanningHiddenMedia = isScanningHiddenMedia,
                             searchQuery = searchQuery,
                             selectedApp = liveSelectedAppGroup,
                             hasAllFilesAccess = hasAllFilesAccess,
@@ -738,6 +741,7 @@ fun MediaPickerScreen(
                             isPickerMode = request.isPickerMode,
                             onSelectApp = { selectedAppGroup = it },
                             onAddSafFolder = onAddSafFolder,
+                            onScanHiddenMedia = onScanHiddenMedia,
                             onOpenSafTree = { uri -> activeSafTreeUri = uri; overlayScreen = AppOverlayScreen.SAF_BROWSER },
                             onGrantAllFilesAccess = onRequestAllFilesAccess,
                             onFileClick = ::handleFileClick,

@@ -15,7 +15,9 @@ import android.provider.DocumentsContract
 import android.util.LruCache
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 import java.io.File
 import java.util.Calendar
 import java.util.Locale
@@ -77,6 +79,97 @@ object AppMediaRepository {
         return relativePath.replace('\\', '/').split('/').any { segment ->
             segment.lowercase(Locale.ROOT) in temporaryNames
         }
+    }
+
+    /** Scans dot folders and .nomedia trees on demand; ordinary media indexing stays fast. */
+    suspend fun scanHiddenMedia(
+        context: Context,
+        maxDirectories: Int = 12_000,
+        maxMediaFiles: Int = 12_000,
+        maxDepth: Int = 18,
+    ): List<FileEntry> = withContext(Dispatchers.IO) {
+        val root = MediaRepository.storageRoot
+        val rootPath = root.absolutePath.trimEnd('/')
+        val rootPrefix = "$rootPath/"
+        val scanContext = coroutineContext
+        val result = LinkedHashMap<String, FileEntry>()
+        val visited = HashSet<String>()
+        val cal = Calendar.getInstance()
+        var visitedDirectories = 0
+
+        fun walk(directory: File, inheritedHidden: Boolean, depth: Int) {
+            scanContext.ensureActive()
+            if (depth > maxDepth || visitedDirectories >= maxDirectories || result.size >= maxMediaFiles) return
+            if (!visited.add(directory.absolutePath)) return
+            visitedDirectories++
+            val children = runCatching { directory.listFiles() }.getOrNull() ?: return
+            val hasNoMediaMarker = children.any { it.isFile && it.name.equals(".nomedia", ignoreCase = true) }
+            val directoryHidden = inheritedHidden ||
+                (directory != root && directory.name.startsWith('.')) || hasNoMediaMarker
+
+            for (child in children) {
+                scanContext.ensureActive()
+                if (result.size >= maxMediaFiles || visitedDirectories >= maxDirectories) return
+                if (child.name == ".SmartFileManagerTrash") continue
+                val relative = child.absolutePath.removePrefix(rootPrefix).replace('\\', '/')
+                if (relative == "Android/data" || relative.startsWith("Android/data/") ||
+                    relative == "Android/obb" || relative.startsWith("Android/obb/")) continue
+
+                if (child.isDirectory) {
+                    walk(child, directoryHidden, depth + 1)
+                } else if (child.isFile && (directoryHidden || child.name.startsWith('.')) && child.length() > 0L) {
+                    val extension = child.name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                    val category = MediaRepository.classifyFilePublic(extension, "", 0)
+                    if (category != FileCategory.IMAGES && category != FileCategory.VIDEOS && category != FileCategory.AUDIO) continue
+                    val relativePath = relative.substringBeforeLast('/', "")
+                    val uri = runCatching {
+                        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", child)
+                    }.getOrElse { Uri.fromFile(child) }
+                    result[child.absolutePath] = MediaRepository.buildFileEntryFromRaw(
+                        id = -1L,
+                        uri = uri,
+                        name = child.name,
+                        ext = extension,
+                        folderName = relativePath.substringAfterLast('/').ifBlank { "Internal Storage" },
+                        relativePath = relativePath,
+                        absolutePath = child.absolutePath,
+                        mimeType = MediaRepository.guessMimePublic(extension, category),
+                        category = category,
+                        durationMs = 0L,
+                        dateModifiedSec = child.lastModified() / 1000L,
+                        sizeBytes = child.length(),
+                        cal = cal,
+                    )
+                }
+            }
+        }
+
+        walk(root, inheritedHidden = false, depth = 0)
+        result.values.sortedByDescending { it.dateModifiedSec }
+    }
+
+    fun makeHiddenMediaGroup(files: List<FileEntry>): AppMediaGroup? {
+        if (files.isEmpty()) return null
+        val ordered = files.sortedByDescending { it.dateModifiedSec }
+        val paths = ordered.asSequence().map { it.relativePath }.filter(String::isNotBlank).distinct().sorted().toList()
+        val totalBytes = ordered.sumOf { it.sizeBytes }
+        return AppMediaGroup(
+            id = "hidden_media",
+            appName = "Hidden / .nomedia Media",
+            packageName = null,
+            totalCount = ordered.size,
+            imageCount = ordered.count { it.category == FileCategory.IMAGES },
+            videoCount = ordered.count { it.category == FileCategory.VIDEOS },
+            audioCount = ordered.count { it.category == FileCategory.AUDIO },
+            docCount = 0,
+            sentCount = ordered.count { it.isSentOrForwarded },
+            statusCount = ordered.count { it.isStatusMedia },
+            totalSizeBytes = totalBytes,
+            formattedSize = formatFileSize(totalBytes),
+            paths = paths,
+            files = ordered,
+            accentHex = 0xFF7C3AEDL,
+        )
     }
 
     private val appIconCacheSizeKb = minOf(

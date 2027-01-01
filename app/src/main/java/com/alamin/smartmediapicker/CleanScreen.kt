@@ -332,11 +332,11 @@ fun CleanScreen(
             }
 
             // App-wise Storage Insights
-            if (appGroups.isNotEmpty()) {
+            if (appGroups.any { it.id != "hidden_media" }) {
                 item(key = "insights_header") {
                     Text("App Storage Insights", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary, modifier = Modifier.padding(top = 4.dp))
                 }
-                val topApps = appGroups.sortedByDescending { it.totalSizeBytes }.take(8)
+                val topApps = appGroups.filterNot { it.id == "hidden_media" }.sortedByDescending { it.totalSizeBytes }.take(8)
                 val maxBytes = topApps.firstOrNull()?.totalSizeBytes?.coerceAtLeast(1L) ?: 1L
                 item(key = "insights_card") {
                     Column(

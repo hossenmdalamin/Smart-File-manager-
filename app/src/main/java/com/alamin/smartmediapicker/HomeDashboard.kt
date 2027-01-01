@@ -80,6 +80,7 @@ fun HomeDashboard(
     onUnpinFolder: (String) -> Unit,
 ) {
     val colors = AppTheme.colors
+    val visibleAppGroups = appGroups.filterNot { it.id == "hidden_media" }
     val total = stats.totalBytes.coerceAtLeast(1L)
     val usedPct = ((stats.usedBytes.toDouble() / total.toDouble()) * 100.0).toInt().coerceIn(0, 100)
 
@@ -292,7 +293,7 @@ fun HomeDashboard(
         }
 
         // --- App Media Strip ---
-        if (appGroups.isNotEmpty()) {
+        if (visibleAppGroups.isNotEmpty()) {
             item(key = "app_media_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -301,7 +302,7 @@ fun HomeDashboard(
                 ) {
                     Text("App Media", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                     TextButton(onClick = onOpenAppMediaAll, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
-                        Text("See All (${appGroups.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.primary)
+                        Text("See All (${visibleAppGroups.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.primary)
                     }
                 }
             }
@@ -310,7 +311,7 @@ fun HomeDashboard(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    appGroups.take(10).forEach { group ->
+                    visibleAppGroups.take(10).forEach { group ->
                         AppQuickCard(group = group, onClick = { onOpenAppGroup(group) })
                     }
                 }

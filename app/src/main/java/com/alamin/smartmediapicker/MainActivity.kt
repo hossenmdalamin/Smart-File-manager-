@@ -39,6 +39,7 @@ class MainActivity : FragmentActivity() {
     private var vaultEntries by mutableStateOf<List<SafeVaultEntry>>(emptyList())
 
     private var isLoading by mutableStateOf(false)
+    private var isScanningHiddenMedia by mutableStateOf(false)
     private var didLoadLibrary = false
     private var hasPermission by mutableStateOf(false)
     private var isPartialAccess by mutableStateOf(false)
@@ -271,6 +272,7 @@ class MainActivity : FragmentActivity() {
                         allFiles = allFiles,
                         allFolders = allFolders,
                         appMediaGroups = appMediaGroups,
+                        isScanningHiddenMedia = isScanningHiddenMedia,
                         storageVolumes = storageVolumes,
                         storageStats = storageStats,
                         trashEntries = trashEntries,
@@ -379,6 +381,7 @@ class MainActivity : FragmentActivity() {
                         onSaveSearch = { q -> addSavedSearch(q) },
                         onRemoveSavedSearch = { q -> removeSavedSearch(q) },
                         onAddSafFolder = { safTreeLauncher.launch(null) },
+                        onScanHiddenMedia = { runHiddenMediaScan() },
                         onRemoveSafUri = { raw ->
                             val next = safTreeUris - raw
                             safTreeUris = next
@@ -990,12 +993,14 @@ class MainActivity : FragmentActivity() {
                 allFolders = result.folders
                 storageStats = result.storageStats
                 storageVolumes = AppMediaRepository.detectStorageVolumes(this@MainActivity)
-                appMediaGroups = AppMediaRepository.buildAppMediaGroups(
+                val retainedHiddenGroup = appMediaGroups.firstOrNull { it.id == "hidden_media" }
+                val visibleAppGroups = AppMediaRepository.buildAppMediaGroups(
                     context = this@MainActivity,
                     indexedFiles = result.files,
                     hasAllFilesAccess = hasAllFilesAccess,
                     showStatuses = showWhatsAppStatuses,
                 )
+                appMediaGroups = listOfNotNull(retainedHiddenGroup) + visibleAppGroups.filterNot { it.id == "hidden_media" }
                 didLoadLibrary = true
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -1003,6 +1008,29 @@ class MainActivity : FragmentActivity() {
                 statusError = e.message ?: "Could not load files from storage."
             } finally {
                 isLoading = false
+            }
+        }
+    }
+
+    private fun runHiddenMediaScan() {
+        if (isScanningHiddenMedia) return
+        if (!hasAllFilesAccess) {
+            statusError = "Enable All Files Access to scan hidden folders."
+            return
+        }
+        lifecycleScope.launch {
+            isScanningHiddenMedia = true
+            try {
+                val hiddenFiles = AppMediaRepository.scanHiddenMedia(this@MainActivity)
+                val hiddenGroup = AppMediaRepository.makeHiddenMediaGroup(hiddenFiles)
+                appMediaGroups = listOfNotNull(hiddenGroup) + appMediaGroups.filterNot { it.id == "hidden_media" }
+                toast("Hidden media scan found ${hiddenFiles.size} file(s).")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                statusError = e.message ?: "Could not scan hidden media."
+            } finally {
+                isScanningHiddenMedia = false
             }
         }
     }
