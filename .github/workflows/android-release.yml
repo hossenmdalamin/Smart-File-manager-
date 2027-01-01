@@ -46,7 +46,7 @@ jobs:
       - name: Install Android API 37
         run: |
           yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platforms;android-37"
+          sdkmanager "platforms;android-37.0"
 
       - name: Restore release signing key
         env:
