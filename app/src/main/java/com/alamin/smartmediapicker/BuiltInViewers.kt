@@ -664,6 +664,7 @@ fun FilePreviewViewerBody(
 fun TimelineFileCollectionContent(
     files: List<FileEntry>,
     selectedKeys: List<String>,
+    mediaItemSize: MediaItemSize = MediaItemSize.MEDIUM,
     watermarkEnabled: Boolean,
     starredPaths: Set<String>,
     colorLabels: Map<String, ColorLabel>,
@@ -711,6 +712,7 @@ fun TimelineFileCollectionContent(
                     onLongClick = { onFileLongClick(item) },
                     onToggleCheck = { onToggleCheck(item) },
                     onShowDetails = { onShowDetails(item) },
+                    itemSize = mediaItemSize,
                 )
             }
         }

@@ -77,6 +77,7 @@ object AppPrefs {
     private const val KEY_FOLDER_BROWSE_MODE = "folder_browse_mode"
     private const val KEY_FOLDER_LAYOUT = "folder_layout_mode"
     private const val KEY_FILE_LAYOUT = "file_layout_mode"
+    private const val KEY_MEDIA_ITEM_SIZE = "media_item_size"
     private const val KEY_PATH_LAYOUT_MODES_JSON = "path_layout_modes_json"
     private const val KEY_FOLDER_SORT = "folder_sort_order"
     private const val KEY_FILE_SORT = "file_sort_order"
@@ -133,6 +134,14 @@ object AppPrefs {
 
     fun saveFileLayout(context: Context, mode: ItemLayoutMode) {
         prefs(context).edit().putString(KEY_FILE_LAYOUT, mode.name).apply()
+    }
+
+    fun loadMediaItemSize(context: Context): MediaItemSize = runCatching {
+        MediaItemSize.valueOf(prefs(context).getString(KEY_MEDIA_ITEM_SIZE, MediaItemSize.MEDIUM.name)!!)
+    }.getOrDefault(MediaItemSize.MEDIUM)
+
+    fun saveMediaItemSize(context: Context, size: MediaItemSize) {
+        prefs(context).edit().putString(KEY_MEDIA_ITEM_SIZE, size.name).apply()
     }
 
     fun loadPathLayoutModes(context: Context): Map<String, ItemLayoutMode> = runCatching {

@@ -205,6 +205,17 @@ enum class ItemLayoutMode(val label: String) {
     LIST("List"),
 }
 
+enum class MediaItemSize(
+    val label: String,
+    val gridMinWidthDp: Int,
+    val listThumbnailDp: Int,
+    val listVerticalPaddingDp: Int,
+) {
+    SMALL("Small", 76, 40, 6),
+    MEDIUM("Medium", 96, 48, 9),
+    LARGE("Large", 122, 62, 12),
+}
+
 fun folderLayoutPreferenceKey(path: String): String {
     val segments = mutableListOf<String>()
     path.replace('\\', '/').split('/').forEach { segment ->

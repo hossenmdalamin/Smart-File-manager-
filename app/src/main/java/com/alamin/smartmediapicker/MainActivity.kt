@@ -50,6 +50,7 @@ class MainActivity : FragmentActivity() {
     private var folderLayoutMode by mutableStateOf(ItemLayoutMode.GRID)
     private var fileLayoutMode by mutableStateOf(ItemLayoutMode.GRID)
     private var pathLayoutModes by mutableStateOf<Map<String, ItemLayoutMode>>(emptyMap())
+    private var mediaItemSize by mutableStateOf(MediaItemSize.MEDIUM)
     private var folderSortOrder by mutableStateOf(FolderSortOrder.PATH_ASC)
     private var fileSortOrder by mutableStateOf(FileSortOrder.NEWEST)
     private var showHiddenFiles by mutableStateOf(false)
@@ -190,7 +191,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pickerRequest = parsePickerRequest(intent)
+        pickerRequest = parsePickerRequest(intent, getCallingPackage() ?: getReferrer()?.host)
         loadAllPreferences()
         val pkgInfo = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -288,6 +289,7 @@ class MainActivity : FragmentActivity() {
                         folderLayoutMode = folderLayoutMode,
                         fileLayoutMode = fileLayoutMode,
                         pathLayoutModes = pathLayoutModes,
+                        mediaItemSize = mediaItemSize,
                         folderSortOrder = folderSortOrder,
                         fileSortOrder = fileSortOrder,
                         showHiddenFiles = showHiddenFiles,
@@ -358,6 +360,7 @@ class MainActivity : FragmentActivity() {
                             pathLayoutModes = pathLayoutModes + (folderLayoutPreferenceKey(path) to mode)
                             AppPrefs.savePathLayoutModes(this, pathLayoutModes)
                         },
+                        onMediaItemSizeChange = { mediaItemSize = it; AppPrefs.saveMediaItemSize(this, it) },
                         onFolderSortChange = { folderSortOrder = it; AppPrefs.saveFolderSort(this, it) },
                         onFileSortChange = { fileSortOrder = it; AppPrefs.saveFileSort(this, it) },
                         onShowHiddenChange = { showHiddenFiles = it; AppPrefs.saveShowHidden(this, it) },
@@ -815,6 +818,7 @@ class MainActivity : FragmentActivity() {
         folderLayoutMode = AppPrefs.loadFolderLayout(this)
         fileLayoutMode = AppPrefs.loadFileLayout(this)
         pathLayoutModes = AppPrefs.loadPathLayoutModes(this)
+        mediaItemSize = AppPrefs.loadMediaItemSize(this)
         folderSortOrder = AppPrefs.loadFolderSort(this)
         fileSortOrder = AppPrefs.loadFileSort(this)
         showHiddenFiles = AppPrefs.loadShowHidden(this)
@@ -886,7 +890,7 @@ class MainActivity : FragmentActivity() {
         AppPrefs.saveFolderCustomizations(this, next)
     }
 
-    private fun parsePickerRequest(intent: Intent?): PickerRequest {
+    private fun parsePickerRequest(intent: Intent?, callerPackage: String?): PickerRequest {
         val action = intent?.action.orEmpty()
         val isPicker = action == Intent.ACTION_GET_CONTENT || action == Intent.ACTION_PICK
         if (!isPicker) return PickerRequest(isPickerMode = false, allowMultiple = true, allowedCategories = emptySet())
@@ -907,6 +911,12 @@ class MainActivity : FragmentActivity() {
                 lower.contains("zip") -> allowed += FileCategory.ARCHIVES
                 lower.contains("android.package-archive") -> allowed += FileCategory.APKS
             }
+        }
+        val isWhatsApp = callerPackage.equals("com.whatsapp", ignoreCase = true) ||
+            callerPackage.equals("com.whatsapp.w4b", ignoreCase = true)
+        if (isWhatsApp && action in setOf(Intent.ACTION_GET_CONTENT, Intent.ACTION_PICK) && allowed == setOf(FileCategory.IMAGES)) {
+            // WhatsApp can request image/* while still accepting a video URI from its media picker.
+            allowed += FileCategory.VIDEOS
         }
         return PickerRequest(isPickerMode = true, allowMultiple = allowMultiple, allowedCategories = allowed)
     }

@@ -128,6 +128,7 @@ fun MediaPickerScreen(
     val folderLayoutMode = prefs.folderLayoutMode
     val fileLayoutMode = prefs.fileLayoutMode
     val pathLayoutModes = prefs.pathLayoutModes
+    val mediaItemSize = prefs.mediaItemSize
     val folderSortOrder = prefs.folderSortOrder
     val fileSortOrder = prefs.fileSortOrder
     val showHiddenFiles = prefs.showHiddenFiles
@@ -160,6 +161,7 @@ fun MediaPickerScreen(
     val onFolderLayoutChange = actions.onFolderLayoutChange
     val onFileLayoutChange = actions.onFileLayoutChange
     val onPathLayoutChange = actions.onPathLayoutChange
+    val onMediaItemSizeChange = actions.onMediaItemSizeChange
     val onFolderSortChange = actions.onFolderSortChange
     val onFileSortChange = actions.onFileSortChange
     val onShowHiddenChange = actions.onShowHiddenChange
@@ -596,6 +598,7 @@ fun MediaPickerScreen(
                     selectedFlatFolder = selectedFlatFolder,
                     folderLayoutMode = folderLayoutMode,
                     fileLayoutMode = currentPathLayoutMode,
+                    mediaItemSize = mediaItemSize,
                     fileLayoutPath = currentFileLayoutPath,
                     folderSortOrder = folderSortOrder,
                     fileSortOrder = fileSortOrder,
@@ -612,6 +615,7 @@ fun MediaPickerScreen(
                     onNewFolder = { newFolderNameInput = ""; showNewFolderDialog = true },
                     onFolderLayoutChange = onFolderLayoutChange,
                     onPathLayoutChange = onPathLayoutChange,
+                    onMediaItemSizeChange = onMediaItemSizeChange,
                     onToggleFolderSortMenu = { showFolderSortMenu = it },
                     onToggleFileSortMenu = { showFileSortMenu = it },
                     onFolderSortChange = { onFolderSortChange(it); showFolderSortMenu = false },
@@ -638,6 +642,7 @@ fun MediaPickerScreen(
                     allowMultiSelect = allowMultiSelect,
                     allSelected = sortedFilteredFiles.isNotEmpty() && selectedKeys.size >= sortedFilteredFiles.size,
                     fileLayoutMode = fileLayoutMode,
+                    mediaItemSize = mediaItemSize,
                     onSelectCategory = { cat -> onlyLargeFiles = false; onlyStarred = false; activeCategoryFilter = cat },
                     onToggleStarred = { onlyStarred = !onlyStarred },
                     onToggleLarge = { onlyLargeFiles = !onlyLargeFiles },
@@ -654,6 +659,7 @@ fun MediaPickerScreen(
                     onToggleLayout = {
                         onFileLayoutChange(if (fileLayoutMode == ItemLayoutMode.GRID) ItemLayoutMode.LIST else ItemLayoutMode.GRID)
                     },
+                    onMediaItemSizeChange = onMediaItemSizeChange,
                 )
             }
 
@@ -723,6 +729,7 @@ fun MediaPickerScreen(
                             safUris = safTreeUris,
                             selectedKeys = selectedKeys,
                             fileLayoutMode = fileLayoutMode,
+                            mediaItemSize = mediaItemSize,
                             fileSortOrder = fileSortOrder,
                             watermarkEnabled = watermarkConfig.enabled,
                             starredPaths = starredPaths,
@@ -738,6 +745,7 @@ fun MediaPickerScreen(
                             onToggleCheck = ::toggleSelection,
                             onShowDetails = { previewFile = it },
                             onToggleFileLayout = { onFileLayoutChange(if (fileLayoutMode == ItemLayoutMode.GRID) ItemLayoutMode.LIST else ItemLayoutMode.GRID) },
+                            onMediaItemSizeChange = onMediaItemSizeChange,
                             onToggleWatermark = { onWatermarkConfigChange(watermarkConfig.copy(enabled = !watermarkConfig.enabled)) },
                             onOpenWatermarkSettings = { showWatermarkSheet = true },
                             onFileSortChange = onFileSortChange,
@@ -764,6 +772,7 @@ fun MediaPickerScreen(
                             FolderCollectionContent(
                                 folders = sortedFlatFolders,
                                 layoutMode = folderLayoutMode,
+                                mediaItemSize = mediaItemSize,
                                 folderCustomizations = folderCustomizations,
                                 pinnedPaths = pinnedPaths,
                                 bottomPaddingDp = if (selectedFiles.isNotEmpty()) 96 else 16,
@@ -775,6 +784,7 @@ fun MediaPickerScreen(
                             FileCollectionContent(
                                 files = sortedFilteredFiles,
                                 layoutMode = currentPathLayoutMode,
+                                mediaItemSize = mediaItemSize,
                                 selectedKeys = selectedKeys,
                                 watermarkEnabled = watermarkConfig.enabled,
                                 starredPaths = starredPaths,
@@ -793,6 +803,7 @@ fun MediaPickerScreen(
                             subFolders = fsSortedSubFolders,
                             files = fsSortedFiles,
                             layoutMode = currentPathLayoutMode,
+                            mediaItemSize = mediaItemSize,
                             selectedKeys = selectedKeys,
                             watermarkEnabled = watermarkConfig.enabled,
                             starredPaths = starredPaths,
@@ -831,6 +842,7 @@ fun MediaPickerScreen(
                                 FileCollectionContent(
                                     files = contentMatchedPhotos,
                                     layoutMode = fileLayoutMode,
+                                    mediaItemSize = mediaItemSize,
                                     selectedKeys = selectedKeys,
                                     watermarkEnabled = watermarkConfig.enabled,
                                     starredPaths = starredPaths,
@@ -848,6 +860,7 @@ fun MediaPickerScreen(
                             TimelineFileCollectionContent(
                                 files = sortedFilteredFiles,
                                 selectedKeys = selectedKeys,
+                                mediaItemSize = mediaItemSize,
                                 watermarkEnabled = watermarkConfig.enabled,
                                 starredPaths = starredPaths,
                                 colorLabels = colorLabels,
@@ -862,6 +875,7 @@ fun MediaPickerScreen(
                             FileCollectionContent(
                                 files = sortedFilteredFiles,
                                 layoutMode = fileLayoutMode,
+                                mediaItemSize = mediaItemSize,
                                 selectedKeys = selectedKeys,
                                 watermarkEnabled = watermarkConfig.enabled,
                                 starredPaths = starredPaths,
@@ -1324,6 +1338,7 @@ private fun FileSystemBreadcrumbBar(currentRelPath: String, subFolderCount: Int,
 private fun FolderCollectionContent(
     folders: List<FolderEntry>,
     layoutMode: ItemLayoutMode,
+    mediaItemSize: MediaItemSize,
     folderCustomizations: Map<String, FolderCustomization>,
     pinnedPaths: Set<String>,
     bottomPaddingDp: Int,
@@ -1335,11 +1350,11 @@ private fun FolderCollectionContent(
     if (layoutMode == ItemLayoutMode.LIST) {
         LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = bottomPaddingDp.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(folders, key = { it.id }) { f ->
-                FolderListRow(f, true, f.id in pinnedPaths, folderCustomizations[f.id] ?: FolderCustomization(), { onOpenFolder(f) }, { onEditFolder(f) }, { onTogglePin(f) })
+                FolderListRow(f, true, f.id in pinnedPaths, folderCustomizations[f.id] ?: FolderCustomization(), { onOpenFolder(f) }, { onEditFolder(f) }, { onTogglePin(f) }, mediaItemSize)
             }
         }
     } else {
-        LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = bottomPaddingDp.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyVerticalGrid(columns = GridCells.Adaptive(mediaItemSize.gridMinWidthDp.dp), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = bottomPaddingDp.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(folders, key = { it.id }) { f ->
                 FolderGridCard(f, true, f.id in pinnedPaths, folderCustomizations[f.id] ?: FolderCustomization(), { onOpenFolder(f) }, { onEditFolder(f) }, { onTogglePin(f) })
             }
@@ -1351,6 +1366,7 @@ private fun FolderCollectionContent(
 private fun FileCollectionContent(
     files: List<FileEntry>,
     layoutMode: ItemLayoutMode,
+    mediaItemSize: MediaItemSize,
     selectedKeys: List<String>,
     watermarkEnabled: Boolean,
     starredPaths: Set<String>,
@@ -1370,11 +1386,11 @@ private fun FileCollectionContent(
         LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = bottomPaddingDp.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(files, key = { it.key }) { item ->
                 val idx = selectionOrder[item.key] ?: -1
-                SharedFileListRow(item, if (idx >= 0) idx + 1 else null, idx >= 0 && watermarkEnabled && item.isImage, item.absolutePath in starredPaths, colorLabels[item.absolutePath] ?: ColorLabel.NONE, showExtensions, { onFileClick(item) }, { onFileLongClick(item) }, { onToggleCheck(item) }, { onShowDetails(item) })
+                SharedFileListRow(item, if (idx >= 0) idx + 1 else null, idx >= 0 && watermarkEnabled && item.isImage, item.absolutePath in starredPaths, colorLabels[item.absolutePath] ?: ColorLabel.NONE, showExtensions, { onFileClick(item) }, { onFileLongClick(item) }, { onToggleCheck(item) }, { onShowDetails(item) }, mediaItemSize)
             }
         }
     } else {
-        LazyVerticalGrid(columns = GridCells.Fixed(3), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = bottomPaddingDp.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyVerticalGrid(columns = GridCells.Adaptive(mediaItemSize.gridMinWidthDp.dp), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = bottomPaddingDp.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(files, key = { it.key }) { item ->
                 val idx = selectionOrder[item.key] ?: -1
                 SharedFileGridTile(item, if (idx >= 0) idx + 1 else null, idx >= 0 && watermarkEnabled && item.isImage, item.absolutePath in starredPaths, colorLabels[item.absolutePath] ?: ColorLabel.NONE, showExtensions, { onFileClick(item) }, { onFileLongClick(item) }, { onToggleCheck(item) })
@@ -1388,6 +1404,7 @@ private fun FileSystemContent(
     subFolders: List<FolderEntry>,
     files: List<FileEntry>,
     layoutMode: ItemLayoutMode,
+    mediaItemSize: MediaItemSize,
     selectedKeys: List<String>,
     watermarkEnabled: Boolean,
     starredPaths: Set<String>,
@@ -1414,28 +1431,28 @@ private fun FileSystemContent(
             if (subFolders.isNotEmpty()) {
                 item(key = "hdr_sub") { Text("Folders (${subFolders.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.textSecondary) }
                 items(subFolders, key = { "sub_${it.id}" }) { f ->
-                    FolderListRow(f, false, f.id in pinnedPaths, folderCustomizations[f.id] ?: FolderCustomization(), { onOpenSubFolder(f) }, { onEditFolder(f) }, { onTogglePin(f) })
+                    FolderListRow(f, false, f.id in pinnedPaths, folderCustomizations[f.id] ?: FolderCustomization(), { onOpenSubFolder(f) }, { onEditFolder(f) }, { onTogglePin(f) }, mediaItemSize)
                 }
             }
             if (files.isNotEmpty()) {
                 item(key = "hdr_f") { Text("Files (${files.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.textSecondary, modifier = Modifier.padding(top = if (subFolders.isNotEmpty()) 6.dp else 0.dp)) }
                 items(files, key = { it.key }) { item ->
                     val idx = selectionOrder[item.key] ?: -1
-                    SharedFileListRow(item, if (idx >= 0) idx + 1 else null, idx >= 0 && watermarkEnabled && item.isImage, item.absolutePath in starredPaths, colorLabels[item.absolutePath] ?: ColorLabel.NONE, showExtensions, { onFileClick(item) }, { onFileLongClick(item) }, { onToggleCheck(item) }, { onShowDetails(item) })
+                    SharedFileListRow(item, if (idx >= 0) idx + 1 else null, idx >= 0 && watermarkEnabled && item.isImage, item.absolutePath in starredPaths, colorLabels[item.absolutePath] ?: ColorLabel.NONE, showExtensions, { onFileClick(item) }, { onFileLongClick(item) }, { onToggleCheck(item) }, { onShowDetails(item) }, mediaItemSize)
                 }
             }
         }
     } else {
-        LazyVerticalGrid(columns = GridCells.Fixed(6), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = bottomPaddingDp.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyVerticalGrid(columns = GridCells.Adaptive(mediaItemSize.gridMinWidthDp.dp), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = bottomPaddingDp.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (subFolders.isNotEmpty()) {
-                item(span = { GridItemSpan(6) }, key = "hdr_subg") { Text("Folders (${subFolders.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.textSecondary) }
-                items(subFolders, key = { "subg_${it.id}" }, span = { GridItemSpan(3) }) { f ->
+                item(span = { GridItemSpan(maxLineSpan) }, key = "hdr_subg") { Text("Folders (${subFolders.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.textSecondary) }
+                items(subFolders, key = { "subg_${it.id}" }) { f ->
                     FolderGridCard(f, false, f.id in pinnedPaths, folderCustomizations[f.id] ?: FolderCustomization(), { onOpenSubFolder(f) }, { onEditFolder(f) }, { onTogglePin(f) })
                 }
             }
             if (files.isNotEmpty()) {
-                item(span = { GridItemSpan(6) }, key = "hdr_fg") { Text("Files (${files.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.textSecondary, modifier = Modifier.padding(top = if (subFolders.isNotEmpty()) 6.dp else 0.dp)) }
-                items(files, key = { it.key }, span = { GridItemSpan(2) }) { item ->
+                item(span = { GridItemSpan(maxLineSpan) }, key = "hdr_fg") { Text("Files (${files.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.textSecondary, modifier = Modifier.padding(top = if (subFolders.isNotEmpty()) 6.dp else 0.dp)) }
+                items(files, key = { it.key }) { item ->
                     val idx = selectionOrder[item.key] ?: -1
                     SharedFileGridTile(item, if (idx >= 0) idx + 1 else null, idx >= 0 && watermarkEnabled && item.isImage, item.absolutePath in starredPaths, colorLabels[item.absolutePath] ?: ColorLabel.NONE, showExtensions, { onFileClick(item) }, { onFileLongClick(item) }, { onToggleCheck(item) })
                 }
@@ -1514,6 +1531,7 @@ private fun FolderListRow(
     onClick: () -> Unit,
     onEditIcon: () -> Unit,
     onTogglePin: () -> Unit,
+    mediaItemSize: MediaItemSize = MediaItemSize.MEDIUM,
 ) {
     val colors = AppTheme.colors
     val context = LocalContext.current
@@ -1529,10 +1547,10 @@ private fun FolderListRow(
         } else null
     }
     Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.surface).border(1.dp, colors.border, RoundedCornerShape(14.dp)).combinedClickable(onClick = onClick, onLongClick = onEditIcon).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.surface).border(1.dp, colors.border, RoundedCornerShape(14.dp)).combinedClickable(onClick = onClick, onLongClick = onEditIcon).padding(horizontal = 12.dp, vertical = mediaItemSize.listVerticalPaddingDp.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FolderBadgePreview(customization, coverThumb, customThumb, 48)
+        FolderBadgePreview(customization, coverThumb, customThumb, mediaItemSize.listThumbnailDp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(folder.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1830,12 +1848,43 @@ private fun MediaSearchBar(
 }
 
 @Composable
+fun MediaItemSizeControl(
+    selectedSize: MediaItemSize,
+    onSizeChange: (MediaItemSize) -> Unit,
+) {
+    val colors = AppTheme.colors
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.surfaceMuted)
+                .clickable { expanded = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(AppIcons.Sliders, contentDescription = "Item size: ${selectedSize.label}", tint = colors.textPrimary, modifier = Modifier.size(18.dp))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            MediaItemSize.entries.forEach { size ->
+                DropdownMenuItem(
+                    text = { Text(size.label, fontWeight = if (size == selectedSize) FontWeight.Bold else FontWeight.Normal) },
+                    leadingIcon = { if (size == selectedSize) Icon(AppIcons.Check, null, tint = colors.primary, modifier = Modifier.size(16.dp)) },
+                    onClick = { onSizeChange(size); expanded = false },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun FoldersToolbar(
     folderBrowseMode: FolderBrowseMode,
     hasAllFilesAccess: Boolean,
     selectedFlatFolder: FolderEntry?,
     folderLayoutMode: ItemLayoutMode,
     fileLayoutMode: ItemLayoutMode,
+    mediaItemSize: MediaItemSize,
     folderSortOrder: FolderSortOrder,
     fileSortOrder: FileSortOrder,
     showFolderSortMenu: Boolean,
@@ -1852,6 +1901,7 @@ private fun FoldersToolbar(
     onNewFolder: () -> Unit,
     onFolderLayoutChange: (ItemLayoutMode) -> Unit,
     onPathLayoutChange: (String, ItemLayoutMode) -> Unit,
+    onMediaItemSizeChange: (MediaItemSize) -> Unit,
     onToggleFolderSortMenu: (Boolean) -> Unit,
     onToggleFileSortMenu: (Boolean) -> Unit,
     onFolderSortChange: (FolderSortOrder) -> Unit,
@@ -1928,6 +1978,7 @@ private fun FoldersToolbar(
             }
             FilterChipPill(if (showHiddenFiles) "Hidden: On" else "Hidden: Off", showHiddenFiles, onToggleHidden)
             QuickWatermarkPill(watermarkEnabled, onToggleWatermark, onOpenWatermarkSheet)
+            MediaItemSizeControl(mediaItemSize, onMediaItemSizeChange)
         }
 
         if (folderBrowseMode == FolderBrowseMode.FILE_SYSTEM) {
@@ -1965,6 +2016,7 @@ private fun FilesToolbar(
     allowMultiSelect: Boolean,
     allSelected: Boolean,
     fileLayoutMode: ItemLayoutMode,
+    mediaItemSize: MediaItemSize,
     onSelectCategory: (FileCategory) -> Unit,
     onToggleStarred: () -> Unit,
     onToggleLarge: () -> Unit,
@@ -1977,6 +2029,7 @@ private fun FilesToolbar(
     onToggleTimeline: () -> Unit,
     onToggleSelectAll: () -> Unit,
     onToggleLayout: () -> Unit,
+    onMediaItemSizeChange: (MediaItemSize) -> Unit,
 ) {
     val colors = AppTheme.colors
     Column(
@@ -2016,6 +2069,7 @@ private fun FilesToolbar(
                     Text(lbl.label, fontSize = 11.sp, color = colors.textPrimary)
                 }
             }
+            MediaItemSizeControl(mediaItemSize, onMediaItemSizeChange)
         }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("$itemCount items", fontSize = 12.sp, color = colors.textSecondary, modifier = Modifier.weight(1f))

@@ -69,6 +69,7 @@ fun AppMediaScreen(
     safUris: Set<String>,
     selectedKeys: List<String>,
     fileLayoutMode: ItemLayoutMode,
+    mediaItemSize: MediaItemSize,
     fileSortOrder: FileSortOrder,
     watermarkEnabled: Boolean,
     starredPaths: Set<String>,
@@ -84,6 +85,7 @@ fun AppMediaScreen(
     onToggleCheck: (FileEntry) -> Unit,
     onShowDetails: (FileEntry) -> Unit,
     onToggleFileLayout: () -> Unit,
+    onMediaItemSizeChange: (MediaItemSize) -> Unit,
     onToggleWatermark: () -> Unit,
     onOpenWatermarkSettings: () -> Unit,
     onFileSortChange: (FileSortOrder) -> Unit,
@@ -313,6 +315,8 @@ fun AppMediaScreen(
                         onLongPress = onOpenWatermarkSettings,
                     )
                     Spacer(Modifier.width(6.dp))
+                    MediaItemSizeControl(mediaItemSize, onMediaItemSizeChange)
+                    Spacer(Modifier.width(6.dp))
                     Box(
                         modifier = Modifier
                             .size(36.dp)
@@ -427,12 +431,13 @@ fun AppMediaScreen(
                             onLongClick = { onFileLongClick(item) },
                             onToggleCheck = { onToggleCheck(item) },
                             onShowDetails = { onShowDetails(item) },
+                            itemSize = mediaItemSize,
                         )
                     }
                 }
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
+                    columns = GridCells.Adaptive(mediaItemSize.gridMinWidthDp.dp),
                     contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 10.dp, bottom = if (selectedKeys.isNotEmpty()) 96.dp else 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -725,6 +730,7 @@ fun SharedFileListRow(
     onLongClick: () -> Unit,
     onToggleCheck: () -> Unit,
     onShowDetails: () -> Unit,
+    itemSize: MediaItemSize = MediaItemSize.MEDIUM,
 ) {
     val colors = AppTheme.colors
     val context = LocalContext.current
@@ -736,6 +742,7 @@ fun SharedFileListRow(
     val isSelected = selectionNumber != null
     val catColor = fileCategoryColor(item.category)
     val displayName = if (showExtensions || item.extension.isBlank()) item.name else item.name.substringBeforeLast('.')
+    val thumbnailSize = itemSize.listThumbnailDp.dp
 
     Row(
         modifier = Modifier
@@ -748,12 +755,12 @@ fun SharedFileListRow(
                 shape = RoundedCornerShape(14.dp),
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(horizontal = 10.dp, vertical = itemSize.listVerticalPaddingDp.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(thumbnailSize)
                 .clip(RoundedCornerShape(10.dp))
                 .background(if (thumb != null) colors.tilePlaceholder else catColor.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
