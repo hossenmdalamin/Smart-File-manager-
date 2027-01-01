@@ -55,6 +55,30 @@ object AppMediaRepository {
         "dcim", "pictures", "movies", "download", "downloads", "documents", "music", "recordings", "audiobooks"
     )
 
+    /** Returns a best-effort app association based on the file's folder path. */
+    fun inferRelatedApp(context: Context, relativePath: String): String? {
+        val path = relativePath.replace('\\', '/').trim('/').lowercase(Locale.ROOT)
+        if (path.startsWith("android/media/")) {
+            val packageName = path.removePrefix("android/media/").substringBefore('/')
+            if (packageName.isNotBlank()) {
+                return KNOWN_APPS.firstOrNull { it.packageName == packageName }?.displayName
+                    ?: resolveAppLabel(context.packageManager, packageName)
+            }
+        }
+        return KNOWN_APPS.firstOrNull { rule ->
+            rule.id != "downloads" && rule.folderKeywords.any { keyword ->
+                path == keyword || path.startsWith("$keyword/") || path.contains("/$keyword/") || path.endsWith("/$keyword")
+            }
+        }?.displayName
+    }
+
+    fun looksLikeTemporaryPath(relativePath: String): Boolean {
+        val temporaryNames = setOf("cache", "caches", "temp", "tmp", "thumbnails", "thumbs")
+        return relativePath.replace('\\', '/').split('/').any { segment ->
+            segment.lowercase(Locale.ROOT) in temporaryNames
+        }
+    }
+
     private val appIconCacheSizeKb = minOf(
         (Runtime.getRuntime().maxMemory() / 1024L / 16L).toInt(),
         2 * 1024,

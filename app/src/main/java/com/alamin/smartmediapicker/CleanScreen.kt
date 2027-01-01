@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 private enum class CleanSection {
     OVERVIEW,
     DUPLICATES,
+    SIMILAR_IMAGES,
     LARGE,
     SCREENSHOTS,
     SENT,
@@ -88,6 +89,7 @@ fun CleanScreen(
                 Text(
                     when (section) {
                         CleanSection.DUPLICATES -> "Duplicate Files (${scanResult.duplicateCopyCount} copies)"
+                        CleanSection.SIMILAR_IMAGES -> "Similar Images (${scanResult.similarImageGroups.size} groups)"
                         CleanSection.LARGE -> "Large Files (${scanResult.largeFiles.size})"
                         CleanSection.SCREENSHOTS -> "Old Screenshots (${scanResult.oldScreenshots.size})"
                         CleanSection.SENT -> "Sent Media (${scanResult.sentMedia.size})"
@@ -156,6 +158,39 @@ fun CleanScreen(
                                                 Icon(AppIcons.Trash, "Trash copy", tint = colors.danger, modifier = Modifier.size(16.dp))
                                             }
                                         }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                CleanSection.SIMILAR_IMAGES -> {
+                    LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        item {
+                            Text(
+                                "These photos look alike but may differ in crop, quality, or content. Review each group before making changes.",
+                                fontSize = 12.sp,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        items(scanResult.similarImageGroups, key = { it.id }) { group ->
+                            Column(
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.surface).border(1.dp, colors.border, RoundedCornerShape(14.dp)).padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
+                                Text("Possible match • ${group.files.size} images", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = colors.primary)
+                                group.files.forEach { file ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).clickable { onOpenFile(file) }.padding(vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(AppIcons.ImageIcon, null, tint = colors.primary, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(file.name, fontSize = 12.5.sp, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${file.relativePath.ifBlank { "Root" }} • ${file.formattedSize}", fontSize = 10.5.sp, color = colors.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        Icon(AppIcons.ChevronRight, null, tint = colors.textMuted, modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }
@@ -239,8 +274,8 @@ fun CleanScreen(
                     Text("Smart Storage Analyzer", fontSize = 16.5.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        if (scanResult != null) "Potential savings: ${formatFileSize(scanResult.totalSuggestionsBytes)} • Nothing is deleted automatically; items move safely to 30-day Trash."
-                        else "Scan offline for duplicates, blurry photos, old screenshots, sent media, large files & empty folders.",
+                        if (scanResult != null) "Potential savings: ${formatFileSize(scanResult.totalSuggestionsBytes)} • Similar photos are grouped for review; nothing is deleted automatically."
+                        else "Scan offline for exact duplicates, similar photos, blurry images, large files & more.",
                         fontSize = 12.sp,
                         color = colors.textSecondary,
                         lineHeight = 16.sp,
@@ -285,6 +320,7 @@ fun CleanScreen(
                 item(key = "clean_cards") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         CleanSuggestionCard("Duplicate Files", "${scanResult.duplicateGroups.size} groups • ${scanResult.duplicateCopyCount} copies", formatFileSize(scanResult.duplicateWastedBytes), Color(0xFFE11D48), enabled = scanResult.duplicateGroups.isNotEmpty()) { section = CleanSection.DUPLICATES }
+                        CleanSuggestionCard("Similar Images", "${scanResult.similarImageGroups.sumOf { it.files.size }} possible matches across ${scanResult.similarImageGroups.size} groups", "Review", Color(0xFF7C3AED), enabled = scanResult.similarImageGroups.isNotEmpty()) { section = CleanSection.SIMILAR_IMAGES }
                         CleanSuggestionCard("Large Files (${largeMb}MB+)", "${scanResult.largeFiles.size} files", formatFileSize(scanResult.largeFilesBytes), Color(0xFFD97706), enabled = scanResult.largeFiles.isNotEmpty()) { section = CleanSection.LARGE }
                         CleanSuggestionCard("Old Screenshots (${shotDays}d+)", "${scanResult.oldScreenshots.size} photos", formatFileSize(scanResult.oldScreenshotsBytes), Color(0xFF2563EB), enabled = scanResult.oldScreenshots.isNotEmpty()) { section = CleanSection.SCREENSHOTS }
                         CleanSuggestionCard("Sent & Forwarded Media", "${scanResult.sentMedia.size} items", formatFileSize(scanResult.sentMediaBytes), Color(0xFF059669), enabled = scanResult.sentMedia.isNotEmpty()) { section = CleanSection.SENT }

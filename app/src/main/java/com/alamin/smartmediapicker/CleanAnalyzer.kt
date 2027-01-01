@@ -7,7 +7,12 @@ import android.graphics.Color
 import android.os.Build
 import android.util.Size
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
@@ -23,6 +28,13 @@ data class DuplicateGroup(
     val files: List<FileEntry>,
 ) {
     val wastedBytes: Long get() = sizeBytes * (files.size - 1).coerceAtLeast(0)
+}
+
+data class SimilarImageGroup(
+    val files: List<FileEntry>,
+    val maxHashDistance: Int,
+) {
+    val id: String get() = files.firstOrNull()?.absolutePath.orEmpty()
 }
 
 data class BlurryPhotoItem(
@@ -41,6 +53,7 @@ data class EmptyFolderItem(
 
 data class CleanScanResult(
     val duplicateGroups: List<DuplicateGroup> = emptyList(),
+    val similarImageGroups: List<SimilarImageGroup> = emptyList(),
     val largeFiles: List<FileEntry> = emptyList(),
     val oldScreenshots: List<FileEntry> = emptyList(),
     val sentMedia: List<FileEntry> = emptyList(),
@@ -67,6 +80,10 @@ data class CleanScanResult(
         }
         return copy(
             duplicateGroups = updatedDups,
+            similarImageGroups = similarImageGroups.mapNotNull { group ->
+                val kept = group.files.filterNot { it.absolutePath in removedPaths }
+                if (kept.size >= 2) group.copy(files = kept) else null
+            },
             largeFiles = largeFiles.filterNot { it.absolutePath in removedPaths },
             oldScreenshots = oldScreenshots.filterNot { it.absolutePath in removedPaths },
             sentMedia = sentMedia.filterNot { it.absolutePath in removedPaths },
@@ -310,6 +327,113 @@ object CleanAnalyzer {
             .sortedByDescending { it.wastedBytes }
     }
 
+    /** Finds likely visual copies with different encodings or file sizes using thumbnail hashes. */
+    suspend fun findSimilarImageGroups(
+        context: Context,
+        files: List<FileEntry>,
+        exactGroups: List<DuplicateGroup> = emptyList(),
+        maxImages: Int = 700,
+        maxDistance: Int = 6,
+    ): List<SimilarImageGroup> = withContext(Dispatchers.IO) {
+        val exactCopyPaths = exactGroups.flatMapTo(HashSet()) { group ->
+            group.files.drop(1).map { it.absolutePath }
+        }
+        val allCandidates = files.asSequence()
+            .filter { it.isImage && !it.isStickerOrGif && !it.isStatusMedia }
+            .filterNot { it.absolutePath in exactCopyPaths }
+            .sortedByDescending { it.dateModifiedSec }
+            .toList()
+
+        val sampleCount = maxImages.coerceAtLeast(1)
+        val candidates = if (allCandidates.size <= sampleCount) {
+            allCandidates
+        } else {
+            List(sampleCount) { index ->
+                val sourceIndex = index.toLong() * (allCandidates.lastIndex) / (sampleCount - 1).coerceAtLeast(1)
+                allCandidates[sourceIndex.toInt()]
+            }
+        }
+        val semaphore = Semaphore(4)
+        val hashed = coroutineScope {
+            candidates.map { file ->
+                async(Dispatchers.IO) {
+                    semaphore.withPermit { file to differenceHash(context, file) }
+                }
+            }.awaitAll().mapNotNull { (file, hash) -> hash?.let { file to it } }
+        }
+
+        val clusters = mutableListOf<MutableList<Pair<FileEntry, Long>>>()
+        for (candidate in hashed) {
+            coroutineContext.ensureActive()
+            var bestCluster: MutableList<Pair<FileEntry, Long>>? = null
+            var bestDistance = maxDistance + 1
+            for (cluster in clusters) {
+                val distance = java.lang.Long.bitCount(cluster.first().second xor candidate.second)
+                if (distance < bestDistance) {
+                    bestDistance = distance
+                    bestCluster = cluster
+                }
+            }
+            if (bestCluster != null && bestDistance <= maxDistance) {
+                bestCluster += candidate
+            } else {
+                clusters += mutableListOf(candidate)
+            }
+        }
+
+        clusters.asSequence()
+            .filter { it.size >= 2 }
+            .map { cluster ->
+                val representative = cluster.first().second
+                SimilarImageGroup(
+                    files = cluster.map { it.first }.sortedByDescending { it.dateModifiedSec },
+                    maxHashDistance = cluster.maxOf { java.lang.Long.bitCount(representative xor it.second) },
+                )
+            }
+            .sortedWith(compareByDescending<SimilarImageGroup> { it.files.size }.thenBy { it.maxHashDistance })
+            .toList()
+    }
+
+    private suspend fun differenceHash(context: Context, file: FileEntry): Long? = withContext(Dispatchers.IO) {
+        runCatching {
+            val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                context.contentResolver.loadThumbnail(file.uri, Size(128, 128), null)
+            } else {
+                val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(file.uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                if (options.outWidth <= 0 || options.outHeight <= 0) return@runCatching null
+                var sample = 1
+                while (maxOf(options.outWidth, options.outHeight) / sample > 256) sample *= 2
+                val decode = BitmapFactory.Options().apply { inSampleSize = sample }
+                context.contentResolver.openInputStream(file.uri)?.use { BitmapFactory.decodeStream(it, null, decode) }
+            } ?: return@runCatching null
+
+            try {
+                val scaled = Bitmap.createScaledBitmap(bitmap, 9, 8, true)
+                try {
+                    val pixels = IntArray(72)
+                    scaled.getPixels(pixels, 0, 9, 0, 0, 9, 8)
+                    var hash = 0L
+                    for (y in 0 until 8) {
+                        val row = y * 9
+                        for (x in 0 until 8) {
+                            val left = pixels[row + x]
+                            val right = pixels[row + x + 1]
+                            val leftLuma = android.graphics.Color.red(left) * 299 + android.graphics.Color.green(left) * 587 + android.graphics.Color.blue(left) * 114
+                            val rightLuma = android.graphics.Color.red(right) * 299 + android.graphics.Color.green(right) * 587 + android.graphics.Color.blue(right) * 114
+                            hash = (hash shl 1) or if (leftLuma > rightLuma) 1L else 0L
+                        }
+                    }
+                    hash
+                } finally {
+                    if (scaled !== bitmap) scaled.recycle()
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        }.getOrNull()
+    }
+
     suspend fun findBlurryPhotos(
         context: Context,
         files: List<FileEntry>,
@@ -448,6 +572,9 @@ object CleanAnalyzer {
         onStatus("Checking duplicate files (SHA-256)…")
         val dups = findDuplicateGroups(files)
 
+        onStatus("Comparing image thumbnails for similar photos…")
+        val similarImages = findSimilarImageGroups(context, files, dups)
+
         onStatus("Analyzing blurry & low-resolution photos…")
         val blurry = findBlurryPhotos(context, files)
 
@@ -460,6 +587,7 @@ object CleanAnalyzer {
 
         return CleanScanResult(
             duplicateGroups = dups,
+            similarImageGroups = similarImages,
             largeFiles = quick.largeFiles,
             oldScreenshots = quick.oldScreenshots,
             sentMedia = quick.sentMedia,

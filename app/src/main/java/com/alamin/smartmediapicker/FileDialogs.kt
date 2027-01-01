@@ -518,6 +518,9 @@ fun EnhancedFileDetailsDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = AppTheme.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val relatedApp = remember(item.relativePath) { AppMediaRepository.inferRelatedApp(context, item.relativePath) }
+    val looksTemporary = remember(item.relativePath) { AppMediaRepository.looksLikeTemporaryPath(item.relativePath) }
     var loadHash by remember { mutableStateOf(false) }
     val checksums by produceState<FileChecksums?>(null, loadHash, item.absolutePath) {
         if (loadHash) value = FileOpsManager.computeChecksums(item.absolutePath)
@@ -527,10 +530,22 @@ fun EnhancedFileDetailsDialog(
         onDismissRequest = onDismiss,
         title = { Text("File Properties", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(
+                modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
                 PropRow("Name", item.name)
                 PropRow("Category", item.category.label)
                 PropRow("Path", item.absolutePath)
+                relatedApp?.let { PropRow("Likely related app", it) }
+                if (looksTemporary) PropRow("Folder type", "Temporary or cache folder")
+                if (relatedApp != null || looksTemporary) {
+                    Text(
+                        "This is estimated from the folder path. Android does not record which app created every shared file.",
+                        fontSize = 10.5.sp,
+                        color = colors.textMuted,
+                    )
+                }
                 PropRow("MIME Type", item.mimeType)
                 PropRow("Size", "${item.formattedSize} (${item.sizeBytes} bytes)")
                 if (item.formattedDate.isNotBlank()) PropRow("Modified", item.formattedDate)
