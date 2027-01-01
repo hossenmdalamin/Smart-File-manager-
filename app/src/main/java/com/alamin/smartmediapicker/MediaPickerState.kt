@@ -77,6 +77,8 @@ data class MediaPickerActions(
     val onRemoveSavedSearch: (String) -> Unit,
     val onAddSafFolder: () -> Unit,
     val onScanHiddenMedia: () -> Unit,
+    val onOpenTeleDrive: () -> Unit,
+    val onBackupToTeleDrive: (List<FileEntry>, Boolean) -> Unit,
     val onRemoveSafUri: (String) -> Unit,
     val onCreateNewFolder: (String, String) -> Unit,
     val onCreateTextFile: (String, String, String) -> Unit,

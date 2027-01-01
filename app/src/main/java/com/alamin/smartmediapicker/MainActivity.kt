@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 class MainActivity : FragmentActivity() {
+    private val teleDrivePackage = "com.drdisagree.teledrive"
     private var allFiles by mutableStateOf<List<FileEntry>>(emptyList())
     private var allFolders by mutableStateOf<List<FolderEntry>>(emptyList())
     private var appMediaGroups by mutableStateOf<List<AppMediaGroup>>(emptyList())
@@ -382,6 +383,10 @@ class MainActivity : FragmentActivity() {
                         onRemoveSavedSearch = { q -> removeSavedSearch(q) },
                         onAddSafFolder = { safTreeLauncher.launch(null) },
                         onScanHiddenMedia = { runHiddenMediaScan() },
+                        onOpenTeleDrive = { openTeleDrive() },
+                        onBackupToTeleDrive = { items, applyWatermark ->
+                            sendOrReturnMedia(items, applyWatermark, targetPackage = teleDrivePackage)
+                        },
                         onRemoveSafUri = { raw ->
                             val next = safTreeUris - raw
                             safTreeUris = next
@@ -1035,6 +1040,16 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private fun openTeleDrive() {
+        val launchIntent = packageManager.getLaunchIntentForPackage(teleDrivePackage)
+        if (launchIntent == null) {
+            statusError = "Install TeleDrive to set up folder backups."
+            return
+        }
+        runCatching { startActivity(launchIntent) }
+            .onFailure { statusError = "Could not open TeleDrive: ${it.message ?: "Unknown error"}" }
+    }
+
     private fun updateWatermarkConfig(newConfig: WatermarkConfig) {
         watermarkConfig = newConfig
         WatermarkPrefs.save(this, newConfig)
@@ -1056,8 +1071,12 @@ class MainActivity : FragmentActivity() {
         }.onFailure { statusError = "No app installed to open ${entry.name}." }
     }
 
-    private fun sendOrReturnMedia(items: List<FileEntry>, applyWatermark: Boolean) {
+    private fun sendOrReturnMedia(items: List<FileEntry>, applyWatermark: Boolean, targetPackage: String? = null) {
         if (items.isEmpty()) return
+        if (targetPackage != null && packageManager.getLaunchIntentForPackage(targetPackage) == null) {
+            statusError = "Install TeleDrive to back up selected files."
+            return
+        }
         lifecycleScope.launch {
             try {
                 val photoTargets = if (applyWatermark) items.count { it.isImage } else 0
@@ -1111,7 +1130,12 @@ class MainActivity : FragmentActivity() {
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
                     }
-                    startActivity(Intent.createChooser(shareIntent, "Share via"))
+                    if (targetPackage == null) {
+                        startActivity(Intent.createChooser(shareIntent, "Share via"))
+                    } else {
+                        shareIntent.setPackage(targetPackage)
+                        startActivity(shareIntent)
+                    }
                 }
             } catch (e: Exception) {
                 processingMessage = null

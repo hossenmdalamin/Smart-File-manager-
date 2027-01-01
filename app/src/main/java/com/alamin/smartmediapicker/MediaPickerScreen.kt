@@ -178,6 +178,8 @@ fun MediaPickerScreen(
     val onRemoveSavedSearch = actions.onRemoveSavedSearch
     val onAddSafFolder = actions.onAddSafFolder
     val onScanHiddenMedia = actions.onScanHiddenMedia
+    val onOpenTeleDrive = actions.onOpenTeleDrive
+    val onBackupToTeleDrive = actions.onBackupToTeleDrive
     val onRemoveSafUri = actions.onRemoveSafUri
     val onCreateNewFolder = actions.onCreateNewFolder
     val onCreateTextFile = actions.onCreateTextFile
@@ -742,6 +744,7 @@ fun MediaPickerScreen(
                             onSelectApp = { selectedAppGroup = it },
                             onAddSafFolder = onAddSafFolder,
                             onScanHiddenMedia = onScanHiddenMedia,
+                            onOpenTeleDrive = onOpenTeleDrive,
                             onOpenSafTree = { uri -> activeSafTreeUri = uri; overlayScreen = AppOverlayScreen.SAF_BROWSER },
                             onGrantAllFilesAccess = onRequestAllFilesAccess,
                             onFileClick = ::handleFileClick,
@@ -920,6 +923,10 @@ fun MediaPickerScreen(
             onCompress = { showMoreSelMenu = false; destPickerState = DestPickerPurpose.ZIP to selectedFiles },
             onClear = { showMoreSelMenu = false; selectedKeys = emptyList() },
             onShare = { onSendMedia(selectedFiles, watermarkConfig.enabled) },
+            onBackupToTeleDrive = {
+                showMoreSelMenu = false
+                onBackupToTeleDrive(selectedFiles, watermarkConfig.enabled)
+            },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
@@ -1133,6 +1140,7 @@ private fun MultiSelectActionBar(
     onCompress: () -> Unit,
     onClear: () -> Unit,
     onShare: () -> Unit,
+    onBackupToTeleDrive: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = AppTheme.colors
@@ -1175,6 +1183,9 @@ private fun MultiSelectActionBar(
                             onClick = onRename,
                         )
                         DropdownMenuItem(text = { Text("Compress to ZIP") }, onClick = onCompress)
+                        if (!isPickerMode) {
+                            DropdownMenuItem(text = { Text("Back up with TeleDrive") }, onClick = onBackupToTeleDrive)
+                        }
                         DropdownMenuItem(text = { Text("Clear Selection") }, onClick = onClear)
                     }
                 }

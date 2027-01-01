@@ -80,6 +80,7 @@ fun AppMediaScreen(
     onSelectApp: (AppMediaGroup?) -> Unit,
     onAddSafFolder: () -> Unit,
     onScanHiddenMedia: () -> Unit,
+    onOpenTeleDrive: () -> Unit,
     onOpenSafTree: (Uri) -> Unit,
     onGrantAllFilesAccess: () -> Unit,
     onFileClick: (FileEntry) -> Unit,
@@ -184,7 +185,7 @@ fun AppMediaScreen(
                             shape = RoundedCornerShape(10.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         ) {
-                            Text("+ SAF Folder", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("+ Cloud / Folder", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     Spacer(Modifier.height(6.dp))
@@ -198,6 +199,11 @@ fun AppMediaScreen(
                         color = colors.textSecondary,
                         lineHeight = 16.sp,
                     )
+                    Text(
+                        "Cloud sources appear here when their installed app provides folders to Android's picker.",
+                        fontSize = 10.5.sp,
+                        color = colors.textMuted,
+                    )
                     if (!hasAllFilesAccess) {
                         TextButton(
                             onClick = onGrantAllFilesAccess,
@@ -207,6 +213,12 @@ fun AppMediaScreen(
                         }
                     }
                     if (!isPickerMode) {
+                        TextButton(
+                            onClick = onOpenTeleDrive,
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
+                        ) {
+                            Text("Open TeleDrive to set up folder backups →", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.primary)
+                        }
                         TextButton(
                             onClick = if (hasAllFilesAccess) onScanHiddenMedia else onGrantAllFilesAccess,
                             enabled = !isScanningHiddenMedia,
